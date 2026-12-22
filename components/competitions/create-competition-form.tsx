@@ -40,6 +40,9 @@ export function CreateCompetitionForm() {
                 <option value="COUNTRY">Länder</option>
                 <option value="PLAYER">Spieler</option>
               </select>
+              <p className="text-xs text-muted-foreground">
+                Bestimmt, welche Einträge bei Spielen und Spezialtipps zur Auswahl stehen.
+              </p>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="description">Beschreibung (optional)</Label>

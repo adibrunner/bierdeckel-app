@@ -36,26 +36,27 @@ interface Props {
   isAdmin: boolean;
 }
 
+function parseAnswer(answer?: string | null): unknown {
+  try {
+    return answer ? JSON.parse(answer) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function SpecialQuestionCard({ question, participants, existingAnswer, isAdmin }: Props) {
   const locked = question.deadline <= new Date();
   const scored = question.correctAnswer !== null;
 
-  const [singleSelected, setSingleSelected] = useState<string>(
-    existingAnswer && question.type === "SINGLE_PARTICIPANT"
-      ? JSON.parse(existingAnswer.answer)
-      : ""
+  const [given] = useState(() => parseAnswer(existingAnswer?.answer));
+  const [correct] = useState(() => parseAnswer(question.correctAnswer));
+  const [singleSelected, setSingleSelected] = useState(typeof given === "string" ? given : "");
+  const [multiSelected, setMultiSelected] = useState<string[]>(Array.isArray(given) ? given : []);
+  const [numberValue, setNumberValue] = useState(typeof given === "number" ? String(given) : "");
+  const [correctInput, setCorrectInput] = useState(
+    typeof correct === "string" || typeof correct === "number" ? String(correct) : ""
   );
-  const [multiSelected, setMultiSelected] = useState<string[]>(
-    existingAnswer && question.type === "MULTIPLE_PARTICIPANTS"
-      ? JSON.parse(existingAnswer.answer)
-      : []
-  );
-  const [numberValue, setNumberValue] = useState<string>(
-    existingAnswer && question.type === "NUMBER"
-      ? String(JSON.parse(existingAnswer.answer))
-      : ""
-  );
-  const [correctInput, setCorrectInput] = useState(question.correctAnswer ?? "");
+  const [correctMulti, setCorrectMulti] = useState<string[]>(Array.isArray(correct) ? correct : []);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -84,11 +85,19 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
   }
 
   function handleScore() {
+    const answer = question.type === "SINGLE_PARTICIPANT" ? correctInput
+      : question.type === "MULTIPLE_PARTICIPANTS" ? correctMulti
+      : Number(correctInput);
+    setError(null);
     startTransition(async () => {
-      const result = await scoreSpecialQuestion(question.id, correctInput);
+      const result = await scoreSpecialQuestion(question.id, JSON.stringify(answer));
       if (result.error) setError(result.error);
     });
   }
+
+  const canScore = question.type === "MULTIPLE_PARTICIPANTS"
+    ? correctMulti.length > 0
+    : correctInput.trim() !== "" && (question.type !== "NUMBER" || Number.isFinite(Number(correctInput)));
 
   function handleDelete() {
     if (!confirm("Spezialtipp wirklich löschen?")) return;
@@ -171,7 +180,6 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                 Speichern
               </Button>
               {saved && <span className="text-xs text-green-600">Gespeichert</span>}
-              {error && <span className="text-xs text-destructive">{error}</span>}
             </div>
           </div>
         )}
@@ -196,10 +204,15 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
             <p className="text-xs font-medium flex items-center gap-1">
               <Settings className="h-3.5 w-3.5" /> Lösung eintragen
             </p>
-            {question.type === "SINGLE_PARTICIPANT" && (
+            {scored && question.correctAnswer ? (
+              <p className="text-sm">
+                <AnswerDisplay answer={question.correctAnswer} type={question.type} participants={participants} />
+              </p>
+            ) : question.type === "SINGLE_PARTICIPANT" ? (
               <select
+                aria-label="Richtiger Teilnehmer"
                 value={correctInput}
-                onChange={(e) => setCorrectInput(JSON.stringify(e.target.value))}
+                onChange={(e) => setCorrectInput(e.target.value)}
                 className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
               >
                 <option value="">– Lösung auswählen –</option>
@@ -207,21 +220,40 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </select>
-            )}
-            {question.type === "NUMBER" && (
+            ) : question.type === "MULTIPLE_PARTICIPANTS" ? (
+              <div className="flex flex-wrap gap-2">
+                {participants.map((p) => (
+                  <Button
+                    key={p.id}
+                    type="button"
+                    size="sm"
+                    variant={correctMulti.includes(p.id) ? "default" : "outline"}
+                    aria-pressed={correctMulti.includes(p.id)}
+                    onClick={() => setCorrectMulti((selected) =>
+                      selected.includes(p.id) ? selected.filter((id) => id !== p.id) : [...selected, p.id]
+                    )}
+                  >
+                    {p.name}
+                  </Button>
+                ))}
+                {!participants.length && <p className="text-xs text-muted-foreground">Noch keine Einträge zur Auswahl.</p>}
+              </div>
+            ) : (
               <Input
                 type="number"
+                aria-label="Korrekte Zahl"
                 value={correctInput}
                 onChange={(e) => setCorrectInput(e.target.value)}
                 placeholder="Korrekte Zahl"
                 className="max-w-[160px]"
               />
             )}
-            <Button size="sm" variant="outline" onClick={handleScore} disabled={isPending || scored}>
+            <Button size="sm" variant="outline" onClick={handleScore} disabled={isPending || scored || !canScore}>
               {scored ? "Bereits ausgewertet" : "Auswerten & Punkte vergeben"}
             </Button>
           </div>
         )}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       </CardContent>
     </Card>
   );
@@ -236,17 +268,13 @@ function AnswerDisplay({
   type: string;
   participants: Participant[];
 }) {
-  try {
-    const parsed = JSON.parse(answer);
-    if (type === "SINGLE_PARTICIPANT") {
-      return <span>{participants.find((p) => p.id === parsed)?.name ?? parsed}</span>;
-    }
-    if (type === "MULTIPLE_PARTICIPANTS") {
-      const names = (parsed as string[]).map((id) => participants.find((p) => p.id === id)?.name ?? id);
-      return <span>{names.join(", ")}</span>;
-    }
-    return <span>{String(parsed)}</span>;
-  } catch {
-    return <span>{answer}</span>;
+  const parsed = parseAnswer(answer);
+  if (type === "SINGLE_PARTICIPANT" && typeof parsed === "string") {
+    return <span>{participants.find((p) => p.id === parsed)?.name ?? parsed}</span>;
   }
+  if (type === "MULTIPLE_PARTICIPANTS" && Array.isArray(parsed)) {
+    const names = parsed.map((id) => participants.find((p) => p.id === id)?.name ?? id);
+    return <span>{names.join(", ")}</span>;
+  }
+  return <span>{typeof parsed === "number" ? String(parsed) : answer}</span>;
 }

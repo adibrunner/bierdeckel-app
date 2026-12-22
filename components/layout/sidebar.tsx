@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   LayoutDashboard,
   Trophy,
@@ -35,7 +35,7 @@ const adminNavItems = [
 
 const adminOnlyItems = [
   { href: "/admin/users", label: "Benutzer", icon: Users },
-  { href: "/admin/participants", label: "Teilnehmer", icon: Trophy },
+  { href: "/admin/participants", label: "Spieler & Teams", icon: Trophy },
   { href: "/admin/competitions", label: "Wettbewerbe", icon: Settings },
   { href: "/admin/darts", label: "Darts-Liga", icon: Target },
 ];
@@ -48,12 +48,9 @@ export function Sidebar({ pendingChallenges = 0 }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === "ADMIN";
-  const [open, setOpen] = useState(false);
-
-  // Close sidebar on navigation
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  const [menu, setMenu] = useState({ pathname, open: false });
+  if (menu.pathname !== pathname) setMenu({ pathname, open: false });
+  const open = menu.open;
 
   const initials = session?.user?.name
     ? session.user.name
@@ -161,7 +158,7 @@ export function Sidebar({ pendingChallenges = 0 }: SidebarProps) {
       <div className="md:hidden fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between border-b bg-card px-4">
         <span className="text-base font-bold tracking-tight">Bierdeckel</span>
         <button
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setMenu({ pathname, open: !open })}
           className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
           aria-label="Menü öffnen"
         >
@@ -178,7 +175,7 @@ export function Sidebar({ pendingChallenges = 0 }: SidebarProps) {
       {open && (
         <div
           className="md:hidden fixed inset-0 z-30 bg-black/40"
-          onClick={() => setOpen(false)}
+          onClick={() => setMenu({ pathname, open: false })}
         />
       )}
 

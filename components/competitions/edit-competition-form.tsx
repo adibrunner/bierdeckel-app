@@ -1,11 +1,13 @@
 "use client";
 
 import { useActionState, useTransition, useState } from "react";
+import type { ParticipantType } from "@prisma/client";
 import { updateCompetition, deleteCompetition } from "@/app/actions/competitions";
 import type { UpdateCompetitionState } from "@/app/actions/competitions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Pencil, Trash2, X, Check } from "lucide-react";
 
 interface Props {
@@ -17,8 +19,16 @@ interface Props {
     startDate: Date;
     endDate: Date | null;
     status: string;
+    participantType: ParticipantType;
+    _count: { fixtures: number };
   };
 }
+
+const participantTypes: Record<ParticipantType, string> = {
+  TEAM: "Teams / Vereine",
+  COUNTRY: "Länder",
+  PLAYER: "Spieler",
+};
 
 function toDateInput(d: Date | null): string {
   if (!d) return "";
@@ -28,7 +38,11 @@ function toDateInput(d: Date | null): string {
 export function EditCompetitionForm({ competition }: Props) {
   const [editing, setEditing] = useState(false);
   const [state, action, pending] = useActionState<UpdateCompetitionState, FormData>(
-    updateCompetition,
+    async (prev, data) => {
+      const result = await updateCompetition(prev, data);
+      if (result && !result.error && !result.errors) setEditing(false);
+      return result;
+    },
     undefined
   );
   const [deletePending, startDelete] = useTransition();
@@ -120,6 +134,30 @@ export function EditCompetitionForm({ competition }: Props) {
             <option value="FINISHED">Beendet</option>
             <option value="ARCHIVED">Archiviert</option>
           </select>
+        </div>
+        <div className="space-y-1">
+          {competition._count.fixtures === 0 ? (
+            <>
+              <Label htmlFor={`participantType-${competition.id}`} className="text-xs">Teilnehmertyp</Label>
+              <select
+                id={`participantType-${competition.id}`}
+                name="participantType"
+                defaultValue={competition.participantType}
+                className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm h-8 shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              >
+                {Object.entries(participantTypes).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+              {state?.errors?.participantType && <p className="text-xs text-destructive">{state.errors.participantType[0]}</p>}
+            </>
+          ) : (
+            <>
+              <p className="text-xs font-medium">Teilnehmertyp</p>
+              <Badge variant="outline">{participantTypes[competition.participantType]}</Badge>
+              <p className="text-xs text-muted-foreground">Kann bei vorhandenen Spielen nicht geändert werden.</p>
+            </>
+          )}
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor={`description-${competition.id}`} className="text-xs">Beschreibung</Label>

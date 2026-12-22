@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -12,19 +12,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AddFixtureForm } from "@/components/competitions/add-fixture-form";
+import { FixtureActions } from "@/components/competitions/fixture-actions";
+import { InlineCreateParticipant } from "@/components/competitions/inline-create-participant";
 import { PredictionRow } from "@/components/competitions/prediction-row";
 import { EnterResultForm } from "@/components/competitions/enter-result-form";
 import { AddSpecialQuestionForm } from "@/components/competitions/add-special-question-form";
 import { SpecialQuestionCard } from "@/components/competitions/special-question-card";
 import { ManageRoundsPanel } from "@/components/competitions/manage-rounds-panel";
 import { CalendarDays, Trophy, Lock, Star } from "lucide-react";
-
-const fixtureStatusLabel: Record<string, string> = {
-  SCHEDULED: "Geplant",
-  LIVE: "Live",
-  FINISHED: "Beendet",
-  CANCELLED: "Abgesagt",
-};
 
 export default async function CompetitionDetailPage({
   params,
@@ -33,8 +28,9 @@ export default async function CompetitionDetailPage({
 }) {
   const { id } = await params;
   const session = await auth();
-  const isAdmin = session?.user?.role === "ADMIN";
-  const userId = session?.user?.id!;
+  if (!session?.user?.id) redirect("/login");
+  const isAdmin = session.user.role === "ADMIN";
+  const userId = session.user.id;
 
   const competition = await prisma.competition.findUnique({
     where: { id },
@@ -78,20 +74,31 @@ export default async function CompetitionDetailPage({
   } | null;
 
   // ─── Leaderboard ─────────────────────────────────────────────────────────────
-  const allPredictions = await prisma.prediction.findMany({
-    where: {
-      fixture: { competitionId: id },
-      pointsAwarded: { not: null },
-    },
-    include: { user: { select: { id: true, name: true, email: true } } },
-  });
+  const [allPredictions, allSpecialAnswers] = await Promise.all([
+    prisma.prediction.findMany({
+      where: { fixture: { competitionId: id }, pointsAwarded: { not: null } },
+      select: {
+        userId: true,
+        pointsAwarded: true,
+        user: { select: { name: true, email: true } },
+      },
+    }),
+    prisma.specialAnswer.findMany({
+      where: { specialQuestion: { competitionId: id }, pointsAwarded: { not: null } },
+      select: {
+        userId: true,
+        pointsAwarded: true,
+        user: { select: { name: true, email: true } },
+      },
+    }),
+  ]);
 
   const standingsMap = new Map<
     string,
     { name: string; points: number; correct: number; total: number }
   >();
 
-  for (const pred of allPredictions) {
+  for (const pred of [...allPredictions, ...allSpecialAnswers]) {
     const key = pred.userId;
     const existing = standingsMap.get(key) ?? {
       name: pred.user.name ?? pred.user.email ?? "?",
@@ -105,7 +112,7 @@ export default async function CompetitionDetailPage({
     standingsMap.set(key, existing);
   }
 
-  const standings = [...standingsMap.values()].sort((a, b) => b.points - a.points);
+  const standings = [...standingsMap.entries()].sort(([, a], [, b]) => b.points - a.points);
 
   const now = new Date();
 
@@ -151,6 +158,7 @@ export default async function CompetitionDetailPage({
           </CardHeader>
           <CardContent className="space-y-6">
             <ManageRoundsPanel competitionId={id} rounds={competition.rounds} />
+            <InlineCreateParticipant competitionId={id} participantType={competition.participantType} />
             <div>
               <p className="text-sm font-semibold mb-3">Spiel hinzufügen</p>
               <AddFixtureForm competitionId={id} participants={participants} rounds={competition.rounds} />
@@ -216,6 +224,7 @@ export default async function CompetitionDetailPage({
                           <TableHead>Ergebnis</TableHead>
                           <TableHead>Dein Tipp</TableHead>
                           <TableHead className="text-right">Punkte</TableHead>
+                          {isAdmin && <TableHead>Aktionen</TableHead>}
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -282,6 +291,25 @@ export default async function CompetitionDetailPage({
                                   <span className="text-muted-foreground">–</span>
                                 )}
                               </TableCell>
+                              {isAdmin && (
+                                <TableCell className="whitespace-normal">
+                                  <FixtureActions
+                                    competitionId={id}
+                                    fixture={{
+                                      id: fixture.id,
+                                      startsAt: fixture.startsAt,
+                                      roundId: fixture.roundId,
+                                      home: fixture.homeParticipant,
+                                      away: fixture.awayParticipant,
+                                    }}
+                                    participants={participants}
+                                    rounds={competition.rounds}
+                                    matchFormat={matchFormat}
+                                    setsToWin={setsToWin}
+                                    result={fixture.status === "FINISHED" ? result : null}
+                                  />
+                                </TableCell>
+                              )}
                             </TableRow>
                           );
                         })}
@@ -343,8 +371,8 @@ export default async function CompetitionDetailPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {standings.map((s, i) => (
-                  <TableRow key={s.name}>
+                {standings.map(([userId, s], i) => (
+                  <TableRow key={userId}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                     <TableCell className="font-medium">{s.name}</TableCell>
                     <TableCell className="text-right font-semibold">{s.points}</TableCell>

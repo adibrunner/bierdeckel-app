@@ -95,6 +95,7 @@ const UpdateCompetitionSchema = z.object({
   startDate: z.string().min(1, "Startdatum muss angegeben werden."),
   endDate: z.string().optional(),
   status: z.enum(["ACTIVE", "FINISHED", "ARCHIVED"]).default("ACTIVE"),
+  participantType: z.enum(["PLAYER", "COUNTRY", "TEAM"]).optional(),
 });
 
 export type UpdateCompetitionState =
@@ -115,14 +116,18 @@ export async function updateCompetition(
     startDate: formData.get("startDate"),
     endDate: formData.get("endDate") || undefined,
     status: formData.get("status") || "ACTIVE",
+    participantType: formData.get("participantType") ?? undefined,
   });
 
   if (!parsed.success) return { errors: parsed.error.flatten().fieldErrors };
 
-  const { id, name, sport, description, startDate, endDate, status } = parsed.data;
+  const { id, name, sport, description, startDate, endDate, status, participantType } = parsed.data;
 
-  await prisma.competition.update({
-    where: { id },
+  const { count } = await prisma.competition.updateMany({
+    where: {
+      id,
+      ...(participantType ? { OR: [{ participantType }, { fixtures: { none: {} } }] } : {}),
+    },
     data: {
       name,
       sport,
@@ -130,8 +135,13 @@ export async function updateCompetition(
       startDate: new Date(startDate),
       endDate: endDate ? new Date(endDate) : null,
       status,
+      participantType,
     },
   });
+
+  if (!count) {
+    return { error: "Wettbewerb nicht gefunden oder der Teilnehmertyp kann wegen vorhandener Spiele nicht geändert werden." };
+  }
 
   revalidatePath("/competitions");
   revalidatePath("/admin/competitions");
@@ -153,17 +163,45 @@ export async function deleteCompetition(id: string): Promise<{ error?: string }>
 
 // ─── Add Fixture ───────────────────────────────────────────────────────────────
 
-const AddFixtureSchema = z.object({
+const FixtureSchema = z.object({
   competitionId: z.string().min(1),
   homeParticipantId: z.string().min(1, "Heimteilnehmer auswählen."),
   awayParticipantId: z.string().min(1, "Gastteilnehmer auswählen."),
-  roundId: z.string().optional(),
-  startsAt: z.string().min(1, "Anstoßzeit angeben."),
+  roundId: z.string().optional().transform((value) => value || null),
+  startsAt: z.string().refine((value) => Number.isFinite(Date.parse(value)), "Gültige Anstoßzeit angeben.").transform((value) => new Date(value)),
 });
 
 export type AddFixtureState =
-  | { errors?: Record<string, string[]>; error?: string }
+  | { success?: boolean; errors?: Record<string, string[]>; error?: string }
   | undefined;
+
+async function validateFixture(
+  { competitionId, homeParticipantId, awayParticipantId, roundId }: z.infer<typeof FixtureSchema>,
+  existing?: { homeParticipantId: string; awayParticipantId: string },
+) {
+  if (homeParticipantId === awayParticipantId) return "Heim und Gast müssen unterschiedlich sein.";
+
+  const competition = await prisma.competition.findUnique({
+    where: { id: competitionId },
+    select: { participantType: true },
+  });
+  if (!competition) return "Wettbewerb nicht gefunden.";
+
+  const changedIds = [
+    ...(homeParticipantId !== existing?.homeParticipantId ? [homeParticipantId] : []),
+    ...(awayParticipantId !== existing?.awayParticipantId ? [awayParticipantId] : []),
+  ];
+  if (changedIds.length) {
+    const count = await prisma.participant.count({
+      where: { id: { in: changedIds }, type: competition.participantType },
+    });
+    if (count !== changedIds.length) return "Heim und Gast müssen zum Teilnehmertyp des Wettbewerbs passen.";
+  }
+
+  if (roundId && !(await prisma.competitionRound.findUnique({ where: { id: roundId, competitionId } }))) {
+    return "Die gewählte Runde gehört nicht zu diesem Wettbewerb.";
+  }
+}
 
 export async function addFixture(
   _prev: AddFixtureState,
@@ -171,32 +209,60 @@ export async function addFixture(
 ): Promise<AddFixtureState> {
   await requireAdmin();
 
-  const parsed = AddFixtureSchema.safeParse({
-    competitionId: formData.get("competitionId"),
-    homeParticipantId: formData.get("homeParticipantId"),
-    awayParticipantId: formData.get("awayParticipantId"),
-    roundId: formData.get("roundId") || undefined,
-    startsAt: formData.get("startsAt"),
+  const parsed = FixtureSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errors: parsed.error.flatten().fieldErrors };
+
+  const error = await validateFixture(parsed.data);
+  if (error) return { error };
+
+  await prisma.fixture.create({ data: parsed.data });
+  revalidatePath(`/competitions/${parsed.data.competitionId}`);
+  revalidatePath("/admin/competitions");
+  return { success: true };
+}
+
+const FixtureIdentitySchema = z.object({
+  id: z.string().min(1),
+  competitionId: z.string().min(1),
+});
+
+export async function updateFixture(
+  _prev: AddFixtureState,
+  formData: FormData,
+): Promise<AddFixtureState> {
+  await requireAdmin();
+
+  const parsed = FixtureSchema.extend(FixtureIdentitySchema.shape).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errors: parsed.error.flatten().fieldErrors };
+
+  const { id, competitionId, ...data } = parsed.data;
+  const fixture = await prisma.fixture.findUnique({
+    where: { id, competitionId },
+    select: { homeParticipantId: true, awayParticipantId: true },
   });
+  if (!fixture) return { error: "Spiel nicht gefunden." };
 
-  if (!parsed.success) {
-    return { errors: parsed.error.flatten().fieldErrors };
-  }
+  const error = await validateFixture(parsed.data, fixture);
+  if (error) return { error };
 
-  const { competitionId, homeParticipantId, awayParticipantId, roundId, startsAt } = parsed.data;
-
-  await prisma.fixture.create({
-    data: {
-      competitionId,
-      homeParticipantId,
-      awayParticipantId,
-      roundId: roundId ?? null,
-      startsAt: new Date(startsAt),
-    },
-  });
+  const { count } = await prisma.fixture.updateMany({ where: { id, competitionId }, data });
+  if (!count) return { error: "Spiel nicht gefunden." };
 
   revalidatePath(`/competitions/${competitionId}`);
-  revalidatePath(`/admin/competitions/${competitionId}`);
+  return { success: true };
+}
+
+export async function deleteFixture(id: string, competitionId: string): Promise<{ error?: string }> {
+  await requireAdmin();
+
+  const parsed = FixtureIdentitySchema.safeParse({ id, competitionId });
+  if (!parsed.success) return { error: "Ungültiges Spiel." };
+
+  const { count } = await prisma.fixture.deleteMany({ where: parsed.data });
+  if (!count) return { error: "Spiel nicht gefunden." };
+  revalidatePath(`/competitions/${competitionId}`);
+  revalidatePath("/admin/competitions");
+  return {};
 }
 
 // ─── Round Management ─────────────────────────────────────────────────────────
@@ -285,15 +351,14 @@ export async function enterResult(fixtureId: string, homeVal: number, awayVal: n
   const ptDraw    = fixture.round?.pointsDraw    ?? (fixture.competition.scoringRules[0]?.ruleDefinition as Record<string, number> | null)?.correctDraw    ?? 2;
   const format    = fixture.round?.matchFormat   ?? "SCORE";
 
-  for (const pred of fixture.predictions) {
-    const p = pred.prediction as { home: number; away: number } | { winner: string; home?: number; away?: number };
+  const predictionUpdates = fixture.predictions.map((pred) => {
+    const p = pred.prediction as { home: number; away: number; winner?: "home" | "away" };
     let points = 0;
 
     if (format === "SCORE") {
-      const ps = p as { home: number; away: number };
       const actualWinner = homeVal > awayVal ? "home" : awayVal > homeVal ? "away" : "draw";
-      const predWinner   = ps.home > ps.away ? "home" : ps.away > ps.home ? "away" : "draw";
-      if (ps.home === homeVal && ps.away === awayVal) {
+      const predWinner   = p.home > p.away ? "home" : p.away > p.home ? "away" : "draw";
+      if (p.home === homeVal && p.away === awayVal) {
         points = ptExact;
       } else if (predWinner === actualWinner && actualWinner === "draw") {
         points = ptDraw;
@@ -301,30 +366,32 @@ export async function enterResult(fixtureId: string, homeVal: number, awayVal: n
         points = ptWinner;
       }
     } else if (format === "SETS") {
-      const ps = p as { home: number; away: number };
       const actualWinner = homeVal > awayVal ? "home" : "away";
-      const predWinner   = ps.home > ps.away ? "home" : "away";
-      if (ps.home === homeVal && ps.away === awayVal) {
+      const predWinner   = p.home > p.away ? "home" : "away";
+      if (p.home === homeVal && p.away === awayVal) {
         points = ptExact;
       } else if (predWinner === actualWinner) {
         points = ptWinner;
       }
     } else if (format === "WINNER_ONLY") {
-      const pw = p as { winner: string };
       const actualWinner = homeVal > awayVal ? "home" : "away";
-      if (pw.winner === actualWinner) points = ptWinner;
+      const predWinner = p.winner ?? (p.home > p.away ? "home" : "away");
+      if (predWinner === actualWinner) points = ptWinner;
     }
 
-    await prisma.prediction.update({ where: { id: pred.id }, data: { pointsAwarded: points } });
-  }
-
-  await prisma.fixture.update({
-    where: { id: fixtureId },
-    data: {
-      result: { home: homeVal, away: awayVal },
-      status: "FINISHED",
-    },
+    return prisma.prediction.update({ where: { id: pred.id }, data: { pointsAwarded: points } });
   });
+
+  await prisma.$transaction([
+    prisma.fixture.update({
+      where: { id: fixtureId },
+      data: {
+        result: { home: homeVal, away: awayVal },
+        status: "FINISHED",
+      },
+    }),
+    ...predictionUpdates,
+  ]);
 
   revalidatePath(`/competitions/${fixture.competitionId}`);
 }

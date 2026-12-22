@@ -15,6 +15,7 @@ interface Props {
   awayName: string;
   existingHome?: number;
   existingAway?: number;
+  onSaved?: () => void;
 }
 
 export function EnterResultForm({
@@ -25,6 +26,7 @@ export function EnterResultForm({
   awayName,
   existingHome,
   existingAway,
+  onSaved,
 }: Props) {
   const [home, setHome] = useState(existingHome?.toString() ?? "");
   const [away, setAway] = useState(existingAway?.toString() ?? "");
@@ -61,6 +63,7 @@ export function EnterResultForm({
     startTransition(async () => {
       try {
         await enterResult(fixtureId, h, a);
+        onSaved?.();
       } catch (e) {
         setError(e instanceof Error ? e.message : "Fehler.");
       }

@@ -104,6 +104,20 @@ export async function submitSpecialAnswer(
 
 // ─── Score Special Question ────────────────────────────────────────────────────
 
+const correctAnswerSchemas = {
+  SINGLE_PARTICIPANT: z.string().trim().min(1),
+  MULTIPLE_PARTICIPANTS: z.array(z.string().trim().min(1)).min(1),
+  NUMBER: z.number(),
+};
+
+function parseAnswer(answer: string): unknown {
+  try {
+    return JSON.parse(answer);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function scoreSpecialQuestion(
   id: string,
   correctAnswer: string
@@ -116,30 +130,27 @@ export async function scoreSpecialQuestion(
   });
   if (!question) return { error: "Frage nicht gefunden." };
 
-  await prisma.specialQuestion.update({
-    where: { id },
-    data: { correctAnswer },
-  });
+  const parsed = correctAnswerSchemas[question.type].safeParse(parseAnswer(correctAnswer));
+  if (!parsed.success) return { error: "Bitte eine gültige Lösung eingeben." };
+  const correct = parsed.data;
 
-  const correct = JSON.parse(correctAnswer);
-
-  for (const ans of question.answers) {
-    const given = JSON.parse(ans.answer);
+  const answerUpdates = question.answers.map((ans) => {
+    const given = parseAnswer(ans.answer);
     let points = 0;
 
     if (question.type === "SINGLE_PARTICIPANT") {
       if (given === correct) points = question.points;
-    } else if (question.type === "MULTIPLE_PARTICIPANTS") {
-      const correctArr = correct as string[];
-      const givenArr = given as string[];
-      const hits = givenArr.filter((id: string) => correctArr.includes(id)).length;
-      points = Math.round(hits * (question.points / correctArr.length));
-    } else if (question.type === "NUMBER") {
-      const diff = Math.abs(Number(given) - Number(correct));
+    } else if (Array.isArray(correct) && Array.isArray(given)) {
+      const correctIds = new Set(correct);
+      const givenIds = new Set(given);
+      const hits = [...correctIds].filter((id) => givenIds.has(id)).length;
+      points = Math.round(hits * (question.points / correctIds.size));
+    } else if (typeof correct === "number" && typeof given === "number") {
+      const diff = Math.abs(given - correct);
       if (diff === 0) {
         points = question.points;
-      } else if (question.usePercentageTolerance && Number(correct) > 0) {
-        const pct = (diff / Number(correct)) * 100;
+      } else if (question.usePercentageTolerance && correct > 0) {
+        const pct = (diff / correct) * 100;
         if (pct <= 2) points = Math.round(question.points * 0.9);
         else if (pct <= 5) points = Math.round(question.points * 0.5);
         else if (pct <= 10) points = Math.round(question.points * 0.25);
@@ -147,11 +158,16 @@ export async function scoreSpecialQuestion(
       }
     }
 
-    await prisma.specialAnswer.update({
+    return prisma.specialAnswer.update({
       where: { id: ans.id },
       data: { pointsAwarded: points },
     });
-  }
+  });
+
+  await prisma.$transaction([
+    prisma.specialQuestion.update({ where: { id }, data: { correctAnswer: JSON.stringify(correct) } }),
+    ...answerUpdates,
+  ]);
 
   revalidatePath(`/competitions/${question.competitionId}`);
   return {};
