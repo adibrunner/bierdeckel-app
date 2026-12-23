@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { competitionParticipantWhere } from "@/lib/competition-participants";
 import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,11 +62,23 @@ export default async function CompetitionDetailPage({
     },
   });
 
-  const participants = await prisma.participant.findMany({
-    where: { type: competition.participantType },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, shortName: true },
-  });
+  const participantSelect = { id: true, name: true, type: true } as const;
+  const [competitionParticipants, globalParticipants] = await Promise.all([
+    prisma.participant.findMany({
+      where: competitionParticipantWhere(id),
+      orderBy: { name: "asc" },
+      select: participantSelect,
+    }),
+    isAdmin || specialQuestions.some((question) => question.type !== "NUMBER" && !question.participantType)
+      ? prisma.participant.findMany({
+          where: isAdmin ? {} : { type: competition.participantType },
+          orderBy: { name: "asc" },
+          select: participantSelect,
+        })
+      : Promise.resolve([]),
+  ]);
+  const participants = globalParticipants.filter((participant) => participant.type === competition.participantType);
+  const competitionParticipantIds = new Set(competitionParticipants.map((participant) => participant.id));
 
   const rules = competition.scoringRules[0]?.ruleDefinition as {
     correctScore: number;
@@ -158,7 +171,11 @@ export default async function CompetitionDetailPage({
           </CardHeader>
           <CardContent className="space-y-6">
             <ManageRoundsPanel competitionId={id} rounds={competition.rounds} />
-            <InlineCreateParticipant competitionId={id} participantType={competition.participantType} />
+            <InlineCreateParticipant
+              competitionId={id}
+              participantType={competition.participantType}
+              availableParticipants={globalParticipants.filter((participant) => !competitionParticipantIds.has(participant.id))}
+            />
             <div>
               <p className="text-sm font-semibold mb-3">Spiel hinzufügen</p>
               <AddFixtureForm competitionId={id} participants={participants} rounds={competition.rounds} />
@@ -329,16 +346,15 @@ export default async function CompetitionDetailPage({
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Star className="h-5 w-5" /> Spezialtipps
           </h2>
-          {isAdmin && <AddSpecialQuestionForm competitionId={id} />}
+          {isAdmin && <AddSpecialQuestionForm competitionId={id} participantType={competition.participantType} />}
           <div className="grid gap-4 sm:grid-cols-2">
             {specialQuestions.map((sq) => (
               <SpecialQuestionCard
                 key={sq.id}
-                question={{
-                  ...sq,
-                  type: sq.type as "SINGLE_PARTICIPANT" | "MULTIPLE_PARTICIPANTS" | "NUMBER",
-                }}
-                participants={participants}
+                question={sq}
+                participants={sq.type === "NUMBER" ? [] : sq.participantType
+                  ? competitionParticipants.filter((participant) => participant.type === sq.participantType)
+                  : participants}
                 existingAnswer={
                   sq.answers[0]
                     ? { answer: sq.answers[0].answer, pointsAwarded: sq.answers[0].pointsAwarded }

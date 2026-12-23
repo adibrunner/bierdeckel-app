@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { competitionParticipantWhere } from "@/lib/competition-participants";
+import type { SpecialQuestion } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -21,12 +23,12 @@ async function requireAdmin() {
 
 const CreateSpecialQuestionSchema = z.object({
   competitionId: z.string().min(1),
-  question: z.string().min(2, "Frage erforderlich.").trim(),
+  question: z.string().trim().min(2, "Frage erforderlich."),
   description: z.string().trim().optional(),
-  type: z.enum(["SINGLE_PARTICIPANT", "MULTIPLE_PARTICIPANTS", "NUMBER"]),
+  answerType: z.enum(["PLAYER", "TEAM", "COUNTRY", "NUMBER"]),
   points: z.coerce.number().int().min(1, "Mindestens 1 Punkt."),
-  deadline: z.string().min(1, "Deadline erforderlich."),
-  requiredCount: z.coerce.number().int().min(1).optional(),
+  deadline: z.string().refine((value) => Number.isFinite(Date.parse(value)), "Gültige Deadline erforderlich."),
+  requiredCount: z.coerce.number().pipe(z.int32().min(1, "Mindestens eine Auswahl.")).default(1),
   usePercentageTolerance: z.coerce.boolean().default(false),
 });
 
@@ -44,7 +46,7 @@ export async function createSpecialQuestion(
     competitionId: formData.get("competitionId"),
     question: formData.get("question"),
     description: formData.get("description") || undefined,
-    type: formData.get("type"),
+    answerType: formData.get("answerType"),
     points: formData.get("points"),
     deadline: formData.get("deadline"),
     requiredCount: formData.get("requiredCount") || undefined,
@@ -53,8 +55,9 @@ export async function createSpecialQuestion(
 
   if (!parsed.success) return { errors: parsed.error.flatten().fieldErrors };
 
-  const { competitionId, question, description, type, points, deadline, requiredCount, usePercentageTolerance } =
+  const { competitionId, question, description, answerType, points, deadline, requiredCount, usePercentageTolerance } =
     parsed.data;
+  const type = answerType === "NUMBER" ? "NUMBER" : requiredCount > 1 ? "MULTIPLE_PARTICIPANTS" : "SINGLE_PARTICIPANT";
 
   await prisma.specialQuestion.create({
     data: {
@@ -62,10 +65,11 @@ export async function createSpecialQuestion(
       question,
       description: description || null,
       type,
+      participantType: answerType === "NUMBER" ? null : answerType,
       points,
       deadline: new Date(deadline),
-      requiredCount: requiredCount ?? null,
-      usePercentageTolerance,
+      requiredCount: type === "MULTIPLE_PARTICIPANTS" ? requiredCount : null,
+      usePercentageTolerance: type === "NUMBER" && usePercentageTolerance,
     },
   });
 
@@ -92,10 +96,23 @@ export async function submitSpecialAnswer(
   if (!question) return { error: "Frage nicht gefunden." };
   if (question.deadline <= new Date()) return { error: "Abgabefrist überschritten." };
 
+  const parsed = answerSchemas[question.type].safeParse(parseAnswer(answer));
+  if (!parsed.success) return { error: "Bitte einen gültigen Tipp eingeben." };
+  if (
+    question.participantType && Array.isArray(parsed.data) &&
+    question.requiredCount !== null && parsed.data.length !== question.requiredCount
+  ) {
+    return { error: `Bitte genau ${question.requiredCount} Einträge auswählen.` };
+  }
+  if (!(await validParticipantChoices(question, parsed.data))) {
+    return { error: "Bitte nur passende Einträge aus diesem Wettbewerb auswählen." };
+  }
+
+  const submittedAnswer = JSON.stringify(parsed.data);
   await prisma.specialAnswer.upsert({
     where: { specialQuestionId_userId: { specialQuestionId, userId: session.user.id } },
-    create: { specialQuestionId, userId: session.user.id, answer },
-    update: { answer },
+    create: { specialQuestionId, userId: session.user.id, answer: submittedAnswer },
+    update: { answer: submittedAnswer },
   });
 
   revalidatePath(`/competitions/${question.competitionId}`);
@@ -104,7 +121,7 @@ export async function submitSpecialAnswer(
 
 // ─── Score Special Question ────────────────────────────────────────────────────
 
-const correctAnswerSchemas = {
+const answerSchemas = {
   SINGLE_PARTICIPANT: z.string().trim().min(1),
   MULTIPLE_PARTICIPANTS: z.array(z.string().trim().min(1)).min(1),
   NUMBER: z.number(),
@@ -116,6 +133,25 @@ function parseAnswer(answer: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+async function validParticipantChoices(
+  question: Pick<SpecialQuestion, "participantType" | "competitionId">,
+  answer: string | string[] | number,
+) {
+  if (!question.participantType || typeof answer === "number") return true;
+
+  const ids = Array.isArray(answer) ? answer : [answer];
+  if (new Set(ids).size !== ids.length) return false;
+
+  const count = await prisma.participant.count({
+    where: {
+      ...competitionParticipantWhere(question.competitionId),
+      id: { in: ids },
+      type: question.participantType,
+    },
+  });
+  return count === ids.length;
 }
 
 export async function scoreSpecialQuestion(
@@ -130,9 +166,12 @@ export async function scoreSpecialQuestion(
   });
   if (!question) return { error: "Frage nicht gefunden." };
 
-  const parsed = correctAnswerSchemas[question.type].safeParse(parseAnswer(correctAnswer));
+  const parsed = answerSchemas[question.type].safeParse(parseAnswer(correctAnswer));
   if (!parsed.success) return { error: "Bitte eine gültige Lösung eingeben." };
   const correct = parsed.data;
+  if (!(await validParticipantChoices(question, correct))) {
+    return { error: "Bitte nur passende Einträge aus diesem Wettbewerb auswählen." };
+  }
 
   const answerUpdates = question.answers.map((ans) => {
     const given = parseAnswer(ans.answer);

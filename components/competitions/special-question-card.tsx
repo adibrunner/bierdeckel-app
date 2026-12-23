@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import type { ParticipantType, SpecialQuestionType } from "@prisma/client";
 import { submitSpecialAnswer, scoreSpecialQuestion, deleteSpecialQuestion } from "@/app/actions/special-questions";
+import { participantTypeLabels } from "@/lib/competition-participants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +26,8 @@ interface Props {
     competitionId: string;
     question: string;
     description: string | null;
-    type: "SINGLE_PARTICIPANT" | "MULTIPLE_PARTICIPANTS" | "NUMBER";
+    type: SpecialQuestionType;
+    participantType: ParticipantType | null;
     points: number;
     deadline: Date;
     requiredCount: number | null;
@@ -61,6 +64,15 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const label = question.participantType ? participantTypeLabels[question.participantType] : "Teilnehmer";
+  const participantIds = new Set(participants.map((participant) => participant.id));
+  const canSubmit = question.type === "NUMBER"
+    ? numberValue.trim() !== "" && Number.isFinite(Number(numberValue))
+    : question.type === "SINGLE_PARTICIPANT"
+      ? participantIds.has(singleSelected)
+      : multiSelected.length > 0 && multiSelected.every((id) => participantIds.has(id)) &&
+        (!question.participantType || question.requiredCount === null || multiSelected.length === question.requiredCount);
+
   function toggleMulti(id: string) {
     setMultiSelected((prev) => {
       if (prev.includes(id)) return prev.filter((x) => x !== id);
@@ -95,9 +107,11 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
     });
   }
 
-  const canScore = question.type === "MULTIPLE_PARTICIPANTS"
-    ? correctMulti.length > 0
-    : correctInput.trim() !== "" && (question.type !== "NUMBER" || Number.isFinite(Number(correctInput)));
+  const canScore = question.type === "NUMBER"
+    ? correctInput.trim() !== "" && Number.isFinite(Number(correctInput))
+    : question.type === "SINGLE_PARTICIPANT"
+      ? participantIds.has(correctInput)
+      : correctMulti.length > 0 && correctMulti.every((id) => participantIds.has(id));
 
   function handleDelete() {
     if (!confirm("Spezialtipp wirklich löschen?")) return;
@@ -134,11 +148,13 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
           <div className="space-y-2">
             {question.type === "SINGLE_PARTICIPANT" && (
               <select
-                value={singleSelected}
+                aria-label={`${label} auswählen`}
+                value={participantIds.has(singleSelected) ? singleSelected : ""}
+                disabled={!participants.length}
                 onChange={(e) => setSingleSelected(e.target.value)}
                 className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
               >
-                <option value="">– Teilnehmer auswählen –</option>
+                <option value="">– {label} auswählen –</option>
                 {participants.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
@@ -150,6 +166,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                   <button
                     key={p.id}
                     type="button"
+                    aria-pressed={multiSelected.includes(p.id)}
                     onClick={() => toggleMulti(p.id)}
                     className={`rounded-md border px-2 py-1 text-xs transition-colors ${
                       multiSelected.includes(p.id)
@@ -168,14 +185,18 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
             {question.type === "NUMBER" && (
               <Input
                 type="number"
+                aria-label="Zahl eingeben"
                 value={numberValue}
                 onChange={(e) => setNumberValue(e.target.value)}
                 placeholder="Zahl eingeben…"
                 className="max-w-[160px]"
               />
             )}
+            {question.type !== "NUMBER" && !participants.length && (
+              <p className="text-xs text-muted-foreground">Noch keine passenden Einträge zur Auswahl.</p>
+            )}
             <div className="flex items-center gap-2">
-              <Button size="sm" onClick={handleSubmit} disabled={isPending}>
+              <Button size="sm" onClick={handleSubmit} disabled={isPending || !canSubmit}>
                 <Check className="h-3.5 w-3.5 mr-1" />
                 Speichern
               </Button>
@@ -210,8 +231,9 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
               </p>
             ) : question.type === "SINGLE_PARTICIPANT" ? (
               <select
-                aria-label="Richtiger Teilnehmer"
-                value={correctInput}
+                aria-label={question.participantType ? `Lösung (${label})` : "Richtiger Teilnehmer"}
+                value={participantIds.has(correctInput) ? correctInput : ""}
+                disabled={!participants.length}
                 onChange={(e) => setCorrectInput(e.target.value)}
                 className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
               >

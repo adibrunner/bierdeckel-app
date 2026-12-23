@@ -104,6 +104,7 @@ model Participant {
   homeFixtures       Fixture[]        @relation("HomeParticipant")
   awayFixtures       Fixture[]        @relation("AwayParticipant")
   specialAnswersSingle SpecialAnswer[] @relation("SingleParticipantAnswer")
+  competitionEntries CompetitionParticipant[]
 }
 
 enum CompetitionStatus {
@@ -129,6 +130,18 @@ model Competition {
   rounds           CompetitionRound[]
   scoringRules     ScoringRule[]
   specialQuestions SpecialQuestion[]
+  participantEntries CompetitionParticipant[]
+}
+
+model CompetitionParticipant {
+  competitionId String
+  participantId String
+
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@id([competitionId, participantId])
+  @@index([participantId])
 }
 
 model CompetitionMember {
@@ -226,6 +239,7 @@ model SpecialQuestion {
   question               String
   description            String?             @db.Text
   type                   SpecialQuestionType
+  participantType        ParticipantType?
   points                 Int
   deadline               DateTime
   requiredCount          Int?                // For MULTIPLE_PARTICIPANTS: how many to pick

@@ -76,9 +76,42 @@ export async function createParticipant(
     return { errors: { name: ["Dieser Name ist für den gewählten Typ bereits vergeben."] } };
   }
 
-  await prisma.participant.create({ data: participantData(parsed.data) });
+  if (competitionId && !(await prisma.competition.findUnique({ where: { id: competitionId }, select: { id: true } }))) {
+    return { error: "Wettbewerb nicht gefunden." };
+  }
+
+  await prisma.participant.create({
+    data: {
+      ...participantData(parsed.data),
+      ...(competitionId ? { competitionEntries: { create: { competitionId } } } : {}),
+    },
+  });
   revalidatePath("/admin/participants");
   if (competitionId) revalidatePath(`/competitions/${competitionId}`);
+  return { success: true };
+}
+
+export async function addCompetitionParticipant(
+  _prev: ParticipantState,
+  formData: FormData
+): Promise<ParticipantState> {
+  await requireAdmin();
+
+  const parsed = z.object({
+    competitionId: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+    participantId: z.string().min(1),
+  }).safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Bitte einen Eintrag auswählen." };
+
+  const { competitionId, participantId } = parsed.data;
+  const [competition, participant] = await Promise.all([
+    prisma.competition.findUnique({ where: { id: competitionId }, select: { id: true } }),
+    prisma.participant.findUnique({ where: { id: participantId }, select: { id: true } }),
+  ]);
+  if (!competition || !participant) return { error: "Wettbewerb oder Eintrag nicht gefunden." };
+
+  await prisma.competitionParticipant.createMany({ data: parsed.data, skipDuplicates: true });
+  revalidatePath(`/competitions/${competitionId}`);
   return { success: true };
 }
 
