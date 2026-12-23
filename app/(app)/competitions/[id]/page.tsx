@@ -1,9 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { competitionParticipantWhere } from "@/lib/competition-participants";
+import { buildCompetitionStandings } from "@/lib/competition-standings";
 import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -21,6 +22,7 @@ import { EnterResultForm } from "@/components/competitions/enter-result-form";
 import { AddSpecialQuestionForm } from "@/components/competitions/add-special-question-form";
 import { SpecialQuestionCard } from "@/components/competitions/special-question-card";
 import { ManageRoundsPanel } from "@/components/competitions/manage-rounds-panel";
+import { PointsProgressionChart } from "@/components/competitions/points-progression-chart";
 import { CalendarDays, Trophy, Lock, Star } from "lucide-react";
 
 export default async function CompetitionDetailPage({
@@ -94,6 +96,7 @@ export default async function CompetitionDetailPage({
       select: {
         userId: true,
         pointsAwarded: true,
+        fixture: { select: { startsAt: true } },
         user: { select: { name: true, email: true } },
       },
     }),
@@ -102,31 +105,16 @@ export default async function CompetitionDetailPage({
       select: {
         userId: true,
         pointsAwarded: true,
+        specialQuestion: { select: { deadline: true } },
         user: { select: { name: true, email: true } },
       },
     }),
   ]);
 
-  const standingsMap = new Map<
-    string,
-    { name: string; points: number; correct: number; total: number }
-  >();
-
-  for (const pred of [...allPredictions, ...allSpecialAnswers]) {
-    const key = pred.userId;
-    const existing = standingsMap.get(key) ?? {
-      name: pred.user.name ?? pred.user.email ?? "?",
-      points: 0,
-      correct: 0,
-      total: 0,
-    };
-    existing.points += pred.pointsAwarded ?? 0;
-    existing.total += 1;
-    if ((pred.pointsAwarded ?? 0) > 0) existing.correct += 1;
-    standingsMap.set(key, existing);
-  }
-
-  const standings = [...standingsMap.entries()].sort(([, a], [, b]) => b.points - a.points);
+  const { standings, progression } = buildCompetitionStandings([
+    ...allPredictions.map(({ fixture, ...prediction }) => ({ ...prediction, date: fixture.startsAt })),
+    ...allSpecialAnswers.map(({ specialQuestion, ...answer }) => ({ ...answer, date: specialQuestion.deadline })),
+  ]);
 
   const now = new Date();
 
@@ -367,6 +355,24 @@ export default async function CompetitionDetailPage({
       {standings.length > 0 && (
         <Card>
           <CardHeader>
+            <CardTitle className="text-base">Punkteverlauf</CardTitle>
+            <CardDescription>Kumulierte Punkte nach Spielbeginn und Spezialtipp-Deadline.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PointsProgressionChart
+              data={progression}
+              players={standings.map((standing) => ({
+                userId: standing.userId,
+                name: standing.name,
+                isViewer: standing.userId === userId,
+              }))}
+            />
+          </CardContent>
+        </Card>
+      )}
+      {standings.length > 0 && (
+        <Card>
+          <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Trophy className="h-4 w-4" /> Tabelle
             </CardTitle>
@@ -383,8 +389,8 @@ export default async function CompetitionDetailPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {standings.map(([userId, s], i) => (
-                  <TableRow key={userId}>
+                {standings.map((s, i) => (
+                  <TableRow key={s.userId}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
                     <TableCell className="font-medium">{s.name}</TableCell>
                     <TableCell className="text-right font-semibold">{s.points}</TableCell>
