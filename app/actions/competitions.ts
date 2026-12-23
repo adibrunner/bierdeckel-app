@@ -168,7 +168,7 @@ const FixtureSchema = z.object({
   homeParticipantId: z.string().min(1, "Heimteilnehmer auswählen."),
   awayParticipantId: z.string().min(1, "Gastteilnehmer auswählen."),
   roundId: z.string().optional().transform((value) => value || null),
-  startsAt: z.string().refine((value) => Number.isFinite(Date.parse(value)), "Gültige Anstoßzeit angeben.").transform((value) => new Date(value)),
+  startsAt: z.iso.datetime({ offset: true, error: "Gültige Anstoßzeit angeben." }).transform((value) => new Date(value)),
 });
 
 export type AddFixtureState =

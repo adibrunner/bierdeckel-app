@@ -3,9 +3,9 @@
 import { startTransition, useActionState, useState, useTransition } from "react";
 import type { MatchFormat } from "@prisma/client";
 import { deleteFixture, updateFixture, type AddFixtureState } from "@/app/actions/competitions";
+import { normalizeLocalDateTime, toLocalDateTimeInput } from "@/lib/competition-time";
 import {
   FixtureFields,
-  normalizeFixtureTime,
   type FixtureParticipant,
   type FixtureRound,
 } from "@/components/competitions/add-fixture-form";
@@ -99,9 +99,8 @@ export function FixtureActions({ competitionId, fixture, participants, rounds, m
 function EditFixtureForm({ competitionId, fixture, participants, rounds, hasResult, onClose }: Pick<Props,
   "competitionId" | "fixture" | "participants" | "rounds"
 > & { hasResult: boolean; onClose: () => void }) {
-  const startsAt = new Date(fixture.startsAt);
-  const localTime = new Date(startsAt.getTime() - startsAt.getTimezoneOffset() * 60_000)
-    .toISOString().slice(0, 16);
+  const startsAt = fixture.startsAt;
+  const localTime = toLocalDateTimeInput(startsAt);
   const [state, action, pending] = useActionState(async (prev: AddFixtureState, data: FormData) => {
     const result = await updateFixture(prev, data);
     if (result?.success) onClose();
@@ -115,7 +114,7 @@ function EditFixtureForm({ competitionId, fixture, participants, rounds, hasResu
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         if (data.get("startsAt") === localTime) data.set("startsAt", startsAt.toISOString());
-        else normalizeFixtureTime(data);
+        else normalizeLocalDateTime(data, "startsAt");
         startTransition(() => action(data));
       }}
     >

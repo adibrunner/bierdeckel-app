@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { AddFixtureForm } from "@/components/competitions/add-fixture-form";
+import { CompetitionTime } from "@/components/competitions/competition-time";
 import { FixtureActions } from "@/components/competitions/fixture-actions";
 import { InlineCreateParticipant } from "@/components/competitions/inline-create-participant";
 import { PredictionRow } from "@/components/competitions/prediction-row";
@@ -257,12 +258,7 @@ export default async function CompetitionDetailPage({
                               <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                                 <div className="flex items-center gap-1">
                                   {locked && <Lock className="h-3 w-3" />}
-                                  {new Date(fixture.startsAt).toLocaleString("de-DE", {
-                                    day: "2-digit",
-                                    month: "2-digit",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  })}
+                                  <CompetitionTime instant={fixture.startsAt} />
                                 </div>
                               </TableCell>
                               <TableCell className="font-medium">

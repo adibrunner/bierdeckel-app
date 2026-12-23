@@ -27,7 +27,7 @@ const CreateSpecialQuestionSchema = z.object({
   description: z.string().trim().optional(),
   answerType: z.enum(["PLAYER", "TEAM", "COUNTRY", "NUMBER"]),
   points: z.coerce.number().int().min(1, "Mindestens 1 Punkt."),
-  deadline: z.string().refine((value) => Number.isFinite(Date.parse(value)), "Gültige Deadline erforderlich."),
+  deadline: z.iso.datetime({ offset: true, error: "Gültige Deadline erforderlich." }).transform((value) => new Date(value)),
   requiredCount: z.coerce.number().pipe(z.int32().min(1, "Mindestens eine Auswahl.")).default(1),
   usePercentageTolerance: z.coerce.boolean().default(false),
 });
@@ -67,7 +67,7 @@ export async function createSpecialQuestion(
       type,
       participantType: answerType === "NUMBER" ? null : answerType,
       points,
-      deadline: new Date(deadline),
+      deadline,
       requiredCount: type === "MULTIPLE_PARTICIPANTS" ? requiredCount : null,
       usePercentageTolerance: type === "NUMBER" && usePercentageTolerance,
     },

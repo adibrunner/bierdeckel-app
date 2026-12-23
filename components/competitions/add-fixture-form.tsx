@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useId, useRef } from "react";
 import { addFixture, type AddFixtureState } from "@/app/actions/competitions";
+import { normalizeLocalDateTime } from "@/lib/competition-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,13 +15,6 @@ export interface FixtureParticipant {
 export interface FixtureRound {
   id: string;
   name: string;
-}
-
-export function normalizeFixtureTime(data: FormData) {
-  const value = data.get("startsAt");
-  if (typeof value !== "string") return;
-  const startsAt = new Date(value);
-  if (Number.isFinite(startsAt.getTime())) data.set("startsAt", startsAt.toISOString());
 }
 
 export function FixtureFields({ participants, rounds, defaults, errors }: {
@@ -113,7 +107,7 @@ export function AddFixtureForm({ competitionId, participants, rounds }: {
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        normalizeFixtureTime(data);
+        normalizeLocalDateTime(data, "startsAt");
         startTransition(() => action(data));
       }}
     >

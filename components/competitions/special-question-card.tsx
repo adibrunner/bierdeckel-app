@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import type { ParticipantType, SpecialQuestionType } from "@prisma/client";
 import { submitSpecialAnswer, scoreSpecialQuestion, deleteSpecialQuestion } from "@/app/actions/special-questions";
 import { participantTypeLabels } from "@/lib/competition-participants";
+import { CompetitionTime } from "@/components/competitions/competition-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -139,7 +140,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          Deadline: {new Date(question.deadline).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+          Deadline: <CompetitionTime instant={question.deadline} />
         </p>
       </CardHeader>
       <CardContent className="space-y-3">

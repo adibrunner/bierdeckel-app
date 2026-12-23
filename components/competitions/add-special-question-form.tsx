@@ -2,8 +2,9 @@
 
 import { useActionState, useState } from "react";
 import type { ParticipantType } from "@prisma/client";
-import { createSpecialQuestion } from "@/app/actions/special-questions";
+import { createSpecialQuestion, type SpecialQuestionState } from "@/app/actions/special-questions";
 import { participantTypeLabels } from "@/lib/competition-participants";
+import { normalizeLocalDateTime } from "@/lib/competition-time";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +16,10 @@ interface Props {
 }
 
 export function AddSpecialQuestionForm({ competitionId, participantType }: Props) {
-  const [state, action, pending] = useActionState(createSpecialQuestion, undefined);
+  const [state, action, pending] = useActionState((prev: SpecialQuestionState, data: FormData) => {
+    normalizeLocalDateTime(data, "deadline");
+    return createSpecialQuestion(prev, data);
+  }, undefined);
   const [answerType, setAnswerType] = useState<ParticipantType | "NUMBER">(participantType);
 
   return (
