@@ -64,7 +64,7 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
                 )}
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground shrink-0">
-                <span>Exakt: {r.pointsExact} Pkt.</span>
+                {r.matchFormat !== "WINNER_ONLY" && <span>Bonus exakt: +{r.pointsExact} Pkt.</span>}
                 <span>Sieger: {r.pointsWinner} Pkt.</span>
                 {r.matchFormat === "SCORE" && <span>Unent.: {r.pointsDraw} Pkt.</span>}
                 <Button
@@ -118,10 +118,12 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
             )}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="rnd-exact" className="text-xs">Punkte exakt</Label>
-              <Input id="rnd-exact" name="pointsExact" type="number" min={0} defaultValue={3} />
-            </div>
+            {format !== "WINNER_ONLY" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="rnd-exact" className="text-xs">Bonus exaktes Ergebnis</Label>
+                <Input id="rnd-exact" name="pointsExact" type="number" min={0} defaultValue={3} />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="rnd-winner" className="text-xs">Punkte Sieger</Label>
               <Input id="rnd-winner" name="pointsWinner" type="number" min={0} defaultValue={1} />

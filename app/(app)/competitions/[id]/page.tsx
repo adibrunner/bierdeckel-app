@@ -158,7 +158,7 @@ export default async function CompetitionDetailPage({
       {/* Scoring rules info */}
       {rules && (
         <div className="flex gap-4 text-sm text-muted-foreground">
-          <span>Exaktes Ergebnis: <strong className="text-foreground">{rules.correctScore} Pkt.</strong></span>
+          <span>Bonus exaktes Ergebnis: <strong className="text-foreground">+{rules.correctScore} Pkt.</strong></span>
           <span>Richtiger Gewinner: <strong className="text-foreground">{rules.correctWinner} Pkt.</strong></span>
           <span>Unentschieden: <strong className="text-foreground">{rules.correctDraw} Pkt.</strong></span>
         </div>

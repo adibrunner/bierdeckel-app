@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { getFixtureScoring, scoreMatchPrediction } from "@/lib/scoring";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -345,48 +346,20 @@ export async function enterResult(fixtureId: string, homeVal: number, awayVal: n
   });
   if (!fixture) throw new Error("Spiel nicht gefunden.");
 
-  // Round-specific scoring takes priority over legacy scoringRules
-  const ptExact   = fixture.round?.pointsExact   ?? (fixture.competition.scoringRules[0]?.ruleDefinition as Record<string, number> | null)?.correctScore   ?? 3;
-  const ptWinner  = fixture.round?.pointsWinner  ?? (fixture.competition.scoringRules[0]?.ruleDefinition as Record<string, number> | null)?.correctWinner  ?? 1;
-  const ptDraw    = fixture.round?.pointsDraw    ?? (fixture.competition.scoringRules[0]?.ruleDefinition as Record<string, number> | null)?.correctDraw    ?? 2;
-  const format    = fixture.round?.matchFormat   ?? "SCORE";
+  const { rules, format } = getFixtureScoring(fixture.round, fixture.competition.scoringRules[0]?.ruleDefinition);
+  const result = { home: homeVal, away: awayVal };
 
   const predictionUpdates = fixture.predictions.map((pred) => {
-    const p = pred.prediction as { home: number; away: number; winner?: "home" | "away" };
-    let points = 0;
-
-    if (format === "SCORE") {
-      const actualWinner = homeVal > awayVal ? "home" : awayVal > homeVal ? "away" : "draw";
-      const predWinner   = p.home > p.away ? "home" : p.away > p.home ? "away" : "draw";
-      if (p.home === homeVal && p.away === awayVal) {
-        points = ptExact;
-      } else if (predWinner === actualWinner && actualWinner === "draw") {
-        points = ptDraw;
-      } else if (predWinner === actualWinner) {
-        points = ptWinner;
-      }
-    } else if (format === "SETS") {
-      const actualWinner = homeVal > awayVal ? "home" : "away";
-      const predWinner   = p.home > p.away ? "home" : "away";
-      if (p.home === homeVal && p.away === awayVal) {
-        points = ptExact;
-      } else if (predWinner === actualWinner) {
-        points = ptWinner;
-      }
-    } else if (format === "WINNER_ONLY") {
-      const actualWinner = homeVal > awayVal ? "home" : "away";
-      const predWinner = p.winner ?? (p.home > p.away ? "home" : "away");
-      if (predWinner === actualWinner) points = ptWinner;
-    }
-
-    return prisma.prediction.update({ where: { id: pred.id }, data: { pointsAwarded: points } });
+    const prediction = pred.prediction as Parameters<typeof scoreMatchPrediction>[0];
+    const pointsAwarded = scoreMatchPrediction(prediction, result, rules, format);
+    return prisma.prediction.update({ where: { id: pred.id }, data: { pointsAwarded } });
   });
 
   await prisma.$transaction([
     prisma.fixture.update({
       where: { id: fixtureId },
       data: {
-        result: { home: homeVal, away: awayVal },
+        result,
         status: "FINISHED",
       },
     }),

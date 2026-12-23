@@ -63,7 +63,7 @@ export function CreateCompetitionForm() {
             <p className="text-sm font-medium mb-3">Punkteregeln</p>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-1.5">
-                <Label htmlFor="correctScore">Exaktes Ergebnis</Label>
+                <Label htmlFor="correctScore">Bonus exaktes Ergebnis</Label>
                 <Input id="correctScore" name="correctScore" type="number" defaultValue={3} min={0} />
               </div>
               <div className="space-y-1.5">
