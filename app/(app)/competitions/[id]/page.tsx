@@ -2,8 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { competitionParticipantWhere } from "@/lib/competition-participants";
 import { buildCompetitionStandings } from "@/lib/competition-standings";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -35,12 +37,19 @@ export default async function CompetitionDetailPage({
   if (!session?.user?.id) redirect("/login");
   const isAdmin = session.user.role === "ADMIN";
   const userId = session.user.id;
+  const now = new Date();
 
   const competition = await prisma.competition.findUnique({
     where: { id },
     include: {
       scoringRules: true,
       rounds: { orderBy: { order: "asc" } },
+      projection: {
+        select: {
+          title: true, deadline: true, roundCount: true,
+          picks: { where: { userId }, select: { pointsAwarded: true } },
+        },
+      },
       fixtures: {
         orderBy: { startsAt: "asc" },
         include: {
@@ -90,7 +99,9 @@ export default async function CompetitionDetailPage({
   } | null;
 
   // ─── Leaderboard ─────────────────────────────────────────────────────────────
-  const [allPredictions, allSpecialAnswers] = await Promise.all([
+  const projection = competition.projection;
+  const projectionLocked = !!projection && projection.deadline <= now;
+  const [allPredictions, allSpecialAnswers, allProjectionPicks] = await Promise.all([
     prisma.prediction.findMany({
       where: { fixture: { competitionId: id }, pointsAwarded: { not: null } },
       select: {
@@ -109,14 +120,22 @@ export default async function CompetitionDetailPage({
         user: { select: { name: true, email: true } },
       },
     }),
+    projectionLocked ? prisma.projectionPick.findMany({
+      where: { projection: { competitionId: id }, pointsAwarded: { not: null } },
+      select: {
+        userId: true,
+        pointsAwarded: true,
+        user: { select: { name: true, email: true } },
+        slot: { select: { resolvedAt: true, projection: { select: { deadline: true } } } },
+      },
+    }) : [],
   ]);
 
   const { standings, progression } = buildCompetitionStandings([
     ...allPredictions.map(({ fixture, ...prediction }) => ({ ...prediction, date: fixture.startsAt })),
     ...allSpecialAnswers.map(({ specialQuestion, ...answer }) => ({ ...answer, date: specialQuestion.deadline })),
+    ...allProjectionPicks.map(({ slot, ...pick }) => ({ ...pick, date: slot.resolvedAt ?? slot.projection.deadline })),
   ]);
-
-  const now = new Date();
 
   return (
     <div className="space-y-8">
@@ -142,6 +161,32 @@ export default async function CompetitionDetailPage({
           {{ ACTIVE: "Aktiv", FINISHED: "Abgeschlossen", ARCHIVED: "Archiviert" }[competition.status] ?? competition.status}
         </Badge>
       </div>
+
+      {(projection || isAdmin) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Projektion / Turnierbaum</CardTitle>
+            <CardDescription>
+              {projection ? projection.title : "Richte eine separate Prognose für alle Runden bis zum Finale ein."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-3">
+            {projection && (
+              <>
+                <span className="text-sm text-muted-foreground">Deadline: <CompetitionTime instant={projection.deadline} /></span>
+                <Badge variant="secondary">
+                  {projectionLocked ? (
+                    <><Lock className="size-3" /> Gesperrt · {projection.picks.reduce((sum, pick) => sum + (pick.pointsAwarded ?? 0), 0)} Pkt.</>
+                  ) : `${projection.picks.length} / ${2 ** projection.roundCount - 1} Spiele getippt`}
+                </Badge>
+              </>
+            )}
+            <Link href={`/competitions/${id}/projection`} className={buttonVariants({ size: "sm" })}>
+              {projection ? "Zum Turnierbaum" : "Projektion einrichten"}
+            </Link>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Scoring rules info */}
       {rules && (
@@ -356,7 +401,7 @@ export default async function CompetitionDetailPage({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Punkteverlauf</CardTitle>
-            <CardDescription>Kumulierte Punkte nach Spielbeginn und Spezialtipp-Deadline.</CardDescription>
+            <CardDescription>Kumulierte Punkte aus Spieltipps, Spezialtipps und Projektionen.</CardDescription>
           </CardHeader>
           <CardContent>
             <PointsProgressionChart

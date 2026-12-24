@@ -68,6 +68,7 @@ model User {
   sessions         Session[]
   competitionUsers CompetitionMember[]
   predictions      Prediction[]
+  projectionPicks  ProjectionPick[]
   specialAnswers   SpecialAnswer[]
   dartsPlayer      DartsPlayer?
   challengesSent   DartsChallenge[]    @relation("Challenger")
@@ -105,6 +106,10 @@ model Participant {
   awayFixtures       Fixture[]        @relation("AwayParticipant")
   specialAnswersSingle SpecialAnswer[] @relation("SingleParticipantAnswer")
   competitionEntries CompetitionParticipant[]
+  projectionHomeSlots ProjectionSlot[] @relation("ProjectionHome")
+  projectionAwaySlots ProjectionSlot[] @relation("ProjectionAway")
+  projectionWinningSlots ProjectionSlot[] @relation("ProjectionWinner")
+  projectionPicks ProjectionPick[]
 }
 
 enum CompetitionStatus {
@@ -131,6 +136,7 @@ model Competition {
   scoringRules     ScoringRule[]
   specialQuestions SpecialQuestion[]
   participantEntries CompetitionParticipant[]
+  projection       Projection?
 }
 
 model CompetitionParticipant {
@@ -223,6 +229,60 @@ model ScoringRule {
   ruleDefinition Json
 
   competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+}
+
+model Projection {
+  id            String   @id @default(cuid())
+  competitionId String   @unique
+  title         String   @default("Projektion")
+  deadline      DateTime
+  roundCount    Int
+  roundConfig   Json
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  competition Competition      @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  slots       ProjectionSlot[]
+  picks       ProjectionPick[]
+}
+
+model ProjectionSlot {
+  id                String   @id @default(cuid())
+  projectionId      String
+  roundIndex        Int
+  slotIndex         Int
+  homeParticipantId String?
+  awayParticipantId String?
+  actualWinnerId    String?
+  manualOverride    Boolean  @default(false)
+  resolvedAt        DateTime?
+
+  projection      Projection       @relation(fields: [projectionId], references: [id], onDelete: Cascade)
+  homeParticipant Participant?     @relation("ProjectionHome", fields: [homeParticipantId], references: [id], onDelete: Restrict)
+  awayParticipant Participant?     @relation("ProjectionAway", fields: [awayParticipantId], references: [id], onDelete: Restrict)
+  actualWinner    Participant?     @relation("ProjectionWinner", fields: [actualWinnerId], references: [id], onDelete: Restrict)
+  picks           ProjectionPick[]
+
+  @@unique([projectionId, roundIndex, slotIndex])
+}
+
+model ProjectionPick {
+  id                  String   @id @default(cuid())
+  projectionId        String
+  slotId              String
+  userId              String
+  pickedParticipantId String
+  pointsAwarded       Int?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  projection        Projection     @relation(fields: [projectionId], references: [id], onDelete: Cascade)
+  slot              ProjectionSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pickedParticipant Participant    @relation(fields: [pickedParticipantId], references: [id], onDelete: Restrict)
+
+  @@unique([slotId, userId])
+  @@index([projectionId, userId])
 }
 
 // ─── Special Questions (Spezialtipps) ─────────────────────────────────────────

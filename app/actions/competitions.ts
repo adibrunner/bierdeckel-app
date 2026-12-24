@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getFixtureScoring, scoreMatchPrediction } from "@/lib/scoring";
+import { projectionTransactionOptions, syncFixtureToProjection } from "@/lib/projection-store";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -336,35 +337,29 @@ export async function submitPrediction(fixtureId: string, homeGoals: number, awa
 export async function enterResult(fixtureId: string, homeVal: number, awayVal: number) {
   await requireAdmin();
 
-  const fixture = await prisma.fixture.findUnique({
-    where: { id: fixtureId },
-    include: {
-      predictions: true,
-      round: true,
-      competition: { include: { scoringRules: true } },
-    },
-  });
-  if (!fixture) throw new Error("Spiel nicht gefunden.");
-
-  const { rules, format } = getFixtureScoring(fixture.round, fixture.competition.scoringRules[0]?.ruleDefinition);
-  const result = { home: homeVal, away: awayVal };
-
-  const predictionUpdates = fixture.predictions.map((pred) => {
-    const prediction = pred.prediction as Parameters<typeof scoreMatchPrediction>[0];
-    const pointsAwarded = scoreMatchPrediction(prediction, result, rules, format);
-    return prisma.prediction.update({ where: { id: pred.id }, data: { pointsAwarded } });
-  });
-
-  await prisma.$transaction([
-    prisma.fixture.update({
+  const competitionId = await prisma.$transaction(async (tx) => {
+    const fixture = await tx.fixture.findUnique({
       where: { id: fixtureId },
-      data: {
-        result,
-        status: "FINISHED",
+      include: {
+        predictions: true,
+        round: true,
+        competition: { include: { scoringRules: true } },
       },
-    }),
-    ...predictionUpdates,
-  ]);
+    });
+    if (!fixture) throw new Error("Spiel nicht gefunden.");
+    const { rules, format } = getFixtureScoring(fixture.round, fixture.competition.scoringRules[0]?.ruleDefinition);
+    const result = { home: homeVal, away: awayVal };
 
-  revalidatePath(`/competitions/${fixture.competitionId}`);
+    await tx.fixture.update({ where: { id: fixtureId }, data: { result, status: "FINISHED" } });
+    for (const pred of fixture.predictions) {
+      const prediction = pred.prediction as Parameters<typeof scoreMatchPrediction>[0];
+      const pointsAwarded = scoreMatchPrediction(prediction, result, rules, format);
+      await tx.prediction.update({ where: { id: pred.id }, data: { pointsAwarded } });
+    }
+    await syncFixtureToProjection(tx, fixture.competitionId);
+    return fixture.competitionId;
+  }, projectionTransactionOptions);
+
+  revalidatePath(`/competitions/${competitionId}`);
+  revalidatePath(`/competitions/${competitionId}/projection`);
 }
