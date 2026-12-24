@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useActionState, useId, useState, useTransition } from "react";
 import type { ParticipantType, SpecialQuestionType } from "@prisma/client";
-import { submitSpecialAnswer, scoreSpecialQuestion, deleteSpecialQuestion } from "@/app/actions/special-questions";
+import {
+  submitSpecialAnswer, scoreSpecialQuestion, deleteSpecialQuestion, updateSpecialQuestionSettings, type SpecialQuestionState,
+} from "@/app/actions/special-questions";
 import { participantTypeLabels } from "@/lib/competition-participants";
+import { normalizeLocalDateTime, toLocalDateTimeInput } from "@/lib/competition-time";
+import { resolveToleranceTiers } from "@/lib/special-question-tolerance";
 import { CompetitionTime } from "@/components/competitions/competition-time";
+import { ToleranceTierFields } from "@/components/competitions/tolerance-tier-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, Lock, Settings, Trash2 } from "lucide-react";
+import { Check, Lock, Pencil, Settings, Trash2 } from "lucide-react";
 
 interface Participant {
   id: string;
@@ -33,6 +39,7 @@ interface Props {
     deadline: Date;
     requiredCount: number | null;
     usePercentageTolerance: boolean;
+    percentageToleranceTiers: unknown;
     correctAnswer: string | null;
   };
   participants: Participant[];
@@ -49,25 +56,30 @@ function parseAnswer(answer?: string | null): unknown {
 }
 
 export function SpecialQuestionCard({ question, participants, existingAnswer, isAdmin }: Props) {
-  const locked = question.deadline <= new Date();
   const scored = question.correctAnswer !== null;
+  const locked = scored || question.deadline <= new Date();
+  const tiers = question.type === "NUMBER" && question.usePercentageTolerance
+    ? resolveToleranceTiers(question.percentageToleranceTiers) : null;
 
   const [given] = useState(() => parseAnswer(existingAnswer?.answer));
   const [correct] = useState(() => parseAnswer(question.correctAnswer));
   const [singleSelected, setSingleSelected] = useState(typeof given === "string" ? given : "");
   const [multiSelected, setMultiSelected] = useState<string[]>(Array.isArray(given) ? given : []);
   const [numberValue, setNumberValue] = useState(typeof given === "number" ? String(given) : "");
+  const [yesNoValue, setYesNoValue] = useState(typeof given === "boolean" ? given : null);
+  const [correctYesNo, setCorrectYesNo] = useState(typeof correct === "boolean" ? correct : null);
   const [correctInput, setCorrectInput] = useState(
     typeof correct === "string" || typeof correct === "number" ? String(correct) : ""
   );
   const [correctMulti, setCorrectMulti] = useState<string[]>(Array.isArray(correct) ? correct : []);
   const [saved, setSaved] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const label = question.participantType ? participantTypeLabels[question.participantType] : "Teilnehmer";
   const participantIds = new Set(participants.map((participant) => participant.id));
-  const canSubmit = question.type === "NUMBER"
+  const canSubmit = question.type === "YES_NO" ? yesNoValue !== null : question.type === "NUMBER"
     ? numberValue.trim() !== "" && Number.isFinite(Number(numberValue))
     : question.type === "SINGLE_PARTICIPANT"
       ? participantIds.has(singleSelected)
@@ -86,6 +98,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
     let answer: string;
     if (question.type === "SINGLE_PARTICIPANT") answer = JSON.stringify(singleSelected);
     else if (question.type === "MULTIPLE_PARTICIPANTS") answer = JSON.stringify(multiSelected);
+    else if (question.type === "YES_NO") answer = JSON.stringify(yesNoValue);
     else answer = JSON.stringify(Number(numberValue));
 
     setError(null);
@@ -100,6 +113,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
   function handleScore() {
     const answer = question.type === "SINGLE_PARTICIPANT" ? correctInput
       : question.type === "MULTIPLE_PARTICIPANTS" ? correctMulti
+      : question.type === "YES_NO" ? correctYesNo
       : Number(correctInput);
     setError(null);
     startTransition(async () => {
@@ -108,7 +122,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
     });
   }
 
-  const canScore = question.type === "NUMBER"
+  const canScore = question.type === "YES_NO" ? correctYesNo !== null : question.type === "NUMBER"
     ? correctInput.trim() !== "" && Number.isFinite(Number(correctInput))
     : question.type === "SINGLE_PARTICIPANT"
       ? participantIds.has(correctInput)
@@ -133,9 +147,17 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
             <Badge variant="outline">{question.points} Pkt.</Badge>
             {locked && <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
             {isAdmin && (
-              <Button variant="ghost" size="icon" onClick={handleDelete} disabled={isPending} title="Löschen">
-                <Trash2 className="h-3.5 w-3.5 text-destructive" />
-              </Button>
+              <>
+                <Button
+                  type="button" variant="ghost" size="icon" aria-label="Spezialtipp bearbeiten" title="Spezialtipp bearbeiten"
+                  aria-expanded={editing} disabled={isPending} onClick={() => setEditing(!editing)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={handleDelete} disabled={isPending} title="Löschen">
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -144,6 +166,21 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
+        {tiers && (
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <h3 className="font-semibold text-foreground">Prozentuale Teilpunkte</h3>
+            <ul className="list-inside list-disc">
+              <li>Exakte Antwort: 100 % der Punkte</li>
+              {tiers.map(({ maxDeviationPercent, pointsPercent }) => (
+                <li key={maxDeviationPercent}>Bis {maxDeviationPercent} % Abweichung: {pointsPercent} % der Punkte</li>
+              ))}
+            </ul>
+            <p>Teilpunkte gibt es nur bei einer positiven Lösung. Es zählt die kleinste passende Stufe, ausserhalb aller Stufen gibt es keine Punkte.</p>
+          </div>
+        )}
+        {isAdmin && editing && (
+          <SpecialQuestionSettingsForm question={question} onClose={() => setEditing(false)} />
+        )}
         {/* User answer input */}
         {!locked && (
           <div className="space-y-2">
@@ -193,7 +230,10 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                 className="max-w-[160px]"
               />
             )}
-            {question.type !== "NUMBER" && !participants.length && (
+            {question.type === "YES_NO" && (
+              <YesNoOptions legend="Dein Tipp" value={yesNoValue} onChange={setYesNoValue} disabled={isPending} />
+            )}
+            {(question.type === "SINGLE_PARTICIPANT" || question.type === "MULTIPLE_PARTICIPANTS") && !participants.length && (
               <p className="text-xs text-muted-foreground">Noch keine passenden Einträge zur Auswahl.</p>
             )}
             <div className="flex items-center gap-2">
@@ -261,6 +301,8 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                 ))}
                 {!participants.length && <p className="text-xs text-muted-foreground">Noch keine Einträge zur Auswahl.</p>}
               </div>
+            ) : question.type === "YES_NO" ? (
+              <YesNoOptions legend="Richtige Antwort" value={correctYesNo} onChange={setCorrectYesNo} disabled={isPending} />
             ) : (
               <Input
                 type="number"
@@ -282,6 +324,85 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
   );
 }
 
+function SpecialQuestionSettingsForm({
+  question, onClose,
+}: {
+  question: Pick<Props["question"], "id" | "points" | "deadline" | "correctAnswer" |
+    "type" | "usePercentageTolerance" | "percentageToleranceTiers">;
+  onClose: () => void;
+}) {
+  const localDeadline = toLocalDateTimeInput(question.deadline);
+  const [points, setPoints] = useState(String(question.points));
+  const [deadline, setDeadline] = useState(localDeadline);
+  const [state, action, pending] = useActionState(async (_prev: SpecialQuestionState, data: FormData) => {
+    if (data.get("deadline") === localDeadline) data.set("deadline", question.deadline.toISOString());
+    else normalizeLocalDateTime(data, "deadline");
+    const result = await updateSpecialQuestionSettings(question.id, data);
+    if (result?.success) onClose();
+    return result;
+  }, undefined);
+  const pointsId = `special-points-${question.id}`;
+  const deadlineId = `special-deadline-${question.id}`;
+
+  return (
+    <form action={action} className="space-y-3 rounded-md border p-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={pointsId}>Punkte</Label>
+          <Input id={pointsId} name="points" type="number" min={1} step={1} value={points} onChange={(e) => setPoints(e.target.value)} required />
+          {state?.errors?.points && <p role="alert" className="text-xs text-destructive">{state.errors.points[0]}</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={deadlineId}>Deadline</Label>
+          <Input id={deadlineId} name="deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} required />
+          {state?.errors?.deadline && <p role="alert" className="text-xs text-destructive">{state.errors.deadline[0]}</p>}
+        </div>
+      </div>
+      {question.type === "NUMBER" && (
+        <ToleranceTierFields
+          initialEnabled={question.usePercentageTolerance}
+          initialTiers={resolveToleranceTiers(question.percentageToleranceTiers)}
+          error={state?.errors?.percentageToleranceTiers?.[0]}
+        />
+      )}
+      {question.correctAnswer !== null && (
+        <p className="text-xs text-muted-foreground">
+          Die vergebenen Punkte werden neu berechnet. Der Spezialtipp bleibt geschlossen.
+        </p>
+      )}
+      {state?.error && <p role="alert" className="text-xs text-destructive">{state.error}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" type="submit" disabled={pending}>Änderungen speichern</Button>
+        <Button size="sm" type="button" variant="ghost" disabled={pending} onClick={onClose}>Abbrechen</Button>
+      </div>
+    </form>
+  );
+}
+
+function yesNoLabel(value: boolean) {
+  return value ? "Ja" : "Nein";
+}
+
+function YesNoOptions({ legend, value, onChange, disabled }: {
+  legend: string;
+  value: boolean | null;
+  onChange: (value: boolean) => void;
+  disabled: boolean;
+}) {
+  const group = useId();
+  return (
+    <fieldset disabled={disabled} className="flex flex-wrap gap-4">
+      <legend className="mb-2 text-xs text-muted-foreground">{legend}</legend>
+      {[true, false].map((option) => (
+        <Label key={String(option)}>
+          <input type="radio" name={group} value={String(option)} checked={value === option} onChange={() => onChange(option)} />
+          {yesNoLabel(option)}
+        </Label>
+      ))}
+    </fieldset>
+  );
+}
+
 function AnswerDisplay({
   answer,
   type,
@@ -292,6 +413,9 @@ function AnswerDisplay({
   participants: Participant[];
 }) {
   const parsed = parseAnswer(answer);
+  if (type === "YES_NO" && typeof parsed === "boolean") {
+    return <span>{yesNoLabel(parsed)}</span>;
+  }
   if (type === "SINGLE_PARTICIPANT" && typeof parsed === "string") {
     return <span>{participants.find((p) => p.id === parsed)?.name ?? parsed}</span>;
   }

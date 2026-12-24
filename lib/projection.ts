@@ -24,6 +24,12 @@ export interface BracketSlot extends ProjectionPair, ProjectionCoordinate {
 
 export type PicksByCoord = Record<string, string>;
 
+export const defaultProjectionTitle = "Vorhersage";
+
+export function projectionDisplayTitle(title: string) {
+  return title === "Projektion" ? defaultProjectionTitle : title;
+}
+
 const roundNames = ["Finale", "Halbfinale", "Viertelfinale", "Achtelfinale", "Runde der 32", "Runde der 64"];
 
 export function defaultRoundConfig(roundCount: number): ProjectionRound[] {

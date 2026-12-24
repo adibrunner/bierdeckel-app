@@ -66,7 +66,7 @@ export async function upsertProjectionConfig(_prev: ProjectionActionState, formD
     const previous = await tx.projection.findUnique({ where: { competitionId } });
     const now = new Date();
     if (previous && previous.deadline <= now && settings.deadline > now) {
-      return { error: "Eine bereits geschlossene Projektion kann nicht wieder geöffnet werden." };
+      return { error: "Eine bereits geschlossene Vorhersage kann nicht wieder geöffnet werden." };
     }
     const projection = await tx.projection.upsert({
       where: { competitionId },
@@ -109,7 +109,7 @@ export async function saveProjectionTree(competitionId: string, input: unknown):
       where: { competitionId },
       include: { slots: { orderBy: slotOrder }, competition: { select: { participantType: true } } },
     });
-    if (!projection) return { error: "Projektion nicht gefunden." };
+    if (!projection) return { error: "Vorhersage nicht gefunden." };
     if (pairs.length !== slotCountForRound(projection.roundCount, 0) || pairs.some((pair, index) => pair.slotIndex !== index)) {
       return { error: "Die Paarungen passen nicht zur aktuellen Turnierbaumgrösse." };
     }
@@ -179,13 +179,13 @@ const picksSchema = z.record(z.string().regex(/^[0-5]:[0-9]{1,2}$/), idSchema)
 export async function saveProjectionPicks(competitionId: string, input: unknown): Promise<ProjectionActionState> {
   const userId = await requireUser();
   const parsed = picksSchema.safeParse(input);
-  if (!idSchema.safeParse(competitionId).success || !parsed.success) return { error: "Ungültige Projektion." };
+  if (!idSchema.safeParse(competitionId).success || !parsed.success) return { error: "Ungültige Vorhersage." };
 
   const result = await prisma.$transaction(async (tx) => {
     const projection = await tx.projection.findUnique({
       where: { competitionId }, include: { slots: { orderBy: slotOrder } },
     });
-    if (!projection) return { error: "Projektion nicht gefunden." };
+    if (!projection) return { error: "Vorhersage nicht gefunden." };
     if (new Date() >= projection.deadline) return { error: "Die Abgabefrist ist abgelaufen." };
     const round0 = projection.slots.filter((slot) => slot.roundIndex === 0);
     if (round0.some((slot) => !slot.homeParticipantId || !slot.awayParticipantId)) {
@@ -267,7 +267,7 @@ export async function syncProjectionFromFixtures(competitionId: string, force = 
     (tx) => syncFixtureToProjection(tx, competitionId, force),
     projectionTransactionOptions,
   );
-  if (!found) return { error: "Projektion nicht gefunden." };
+  if (!found) return { error: "Vorhersage nicht gefunden." };
   refresh(competitionId);
   return { success: true };
 }

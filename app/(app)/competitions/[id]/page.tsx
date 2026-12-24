@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { competitionParticipantWhere } from "@/lib/competition-participants";
 import { buildCompetitionStandings } from "@/lib/competition-standings";
+import { projectionDisplayTitle } from "@/lib/projection";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -81,7 +82,9 @@ export default async function CompetitionDetailPage({
       orderBy: { name: "asc" },
       select: participantSelect,
     }),
-    isAdmin || specialQuestions.some((question) => question.type !== "NUMBER" && !question.participantType)
+    isAdmin || specialQuestions.some((question) =>
+      (question.type === "SINGLE_PARTICIPANT" || question.type === "MULTIPLE_PARTICIPANTS") && !question.participantType
+    )
       ? prisma.participant.findMany({
           where: isAdmin ? {} : { type: competition.participantType },
           orderBy: { name: "asc" },
@@ -165,9 +168,9 @@ export default async function CompetitionDetailPage({
       {(projection || isAdmin) && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Projektion / Turnierbaum</CardTitle>
+            <CardTitle className="text-base">Vorhersage / Turnierbaum</CardTitle>
             <CardDescription>
-              {projection ? projection.title : "Richte eine separate Prognose für alle Runden bis zum Finale ein."}
+              {projection ? projectionDisplayTitle(projection.title) : "Richte eine separate Prognose für alle Runden bis zum Finale ein."}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
@@ -182,7 +185,7 @@ export default async function CompetitionDetailPage({
               </>
             )}
             <Link href={`/competitions/${id}/projection`} className={buttonVariants({ size: "sm" })}>
-              {projection ? "Zum Turnierbaum" : "Projektion einrichten"}
+              {projection ? "Zum Turnierbaum" : "Vorhersage einrichten"}
             </Link>
           </CardContent>
         </Card>
@@ -381,7 +384,7 @@ export default async function CompetitionDetailPage({
               <SpecialQuestionCard
                 key={sq.id}
                 question={sq}
-                participants={sq.type === "NUMBER" ? [] : sq.participantType
+                participants={sq.type === "NUMBER" || sq.type === "YES_NO" ? [] : sq.participantType
                   ? competitionParticipants.filter((participant) => participant.type === sq.participantType)
                   : participants}
                 existingAnswer={
@@ -401,7 +404,7 @@ export default async function CompetitionDetailPage({
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Punkteverlauf</CardTitle>
-            <CardDescription>Kumulierte Punkte aus Spieltipps, Spezialtipps und Projektionen.</CardDescription>
+            <CardDescription>Kumulierte Punkte aus Spieltipps, Spezialtipps und Turniervorhersagen.</CardDescription>
           </CardHeader>
           <CardContent>
             <PointsProgressionChart

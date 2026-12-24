@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { normalizeLocalDateTime, toLocalDateTimeInput } from "@/lib/competition-time";
-import { defaultRoundConfig, slotCountForRound, type ProjectionPair, type ProjectionRound } from "@/lib/projection";
+import { defaultProjectionTitle, defaultRoundConfig, projectionDisplayTitle, slotCountForRound, type ProjectionPair, type ProjectionRound } from "@/lib/projection";
 
 interface Props {
   competitionId: string;
@@ -25,7 +25,7 @@ export function ProjectionAdminPanel({ competitionId, projection, pairs, partici
   const [error, setError] = useState<string>();
 
   function remove() {
-    if (!confirm("Projektion mit allen Tipps und Punkten löschen?")) return;
+    if (!confirm("Vorhersage mit allen Tipps und Punkten löschen?")) return;
     startRemove(async () => {
       const result = await deleteProjection(competitionId);
       setError(result.error);
@@ -36,7 +36,7 @@ export function ProjectionAdminPanel({ competitionId, projection, pairs, partici
     <Card>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Projektion verwalten</h2>
+          <h2 className="text-base font-semibold">Vorhersage verwalten</h2>
           {projection && (
             <Button type="button" variant="outline" size="sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>
               Einstellungen
@@ -48,7 +48,7 @@ export function ProjectionAdminPanel({ competitionId, projection, pairs, partici
             <ProjectionSettings competitionId={competitionId} projection={projection} />
             {projection && (
               <Button type="button" variant="destructive" size="sm" disabled={removing} onClick={remove}>
-                Projektion löschen
+                Vorhersage löschen
               </Button>
             )}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -76,7 +76,7 @@ function ProjectionSettings({ competitionId, projection }: Pick<Props, "competit
       className="space-y-4"
       action={action}
       onSubmit={(event) => {
-        if (resized && !confirm("Beim Ändern der Grösse werden alle Paarungen, Tipps und Ergebnisse der Projektion gelöscht. Fortfahren?")) {
+        if (resized && !confirm("Beim Ändern der Grösse werden alle Paarungen, Tipps und Ergebnisse der Vorhersage gelöscht. Fortfahren?")) {
           event.preventDefault();
         }
       }}
@@ -86,7 +86,7 @@ function ProjectionSettings({ competitionId, projection }: Pick<Props, "competit
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="projection-title">Titel</Label>
-          <Input id="projection-title" name="title" defaultValue={projection?.title ?? "Projektion"} maxLength={100} required />
+          <Input id="projection-title" name="title" defaultValue={projection ? projectionDisplayTitle(projection.title) : defaultProjectionTitle} maxLength={100} required />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="projection-deadline">Deadline</Label>
@@ -134,10 +134,10 @@ function ProjectionSettings({ competitionId, projection }: Pick<Props, "competit
           </div>
         ))}
       </fieldset>
-      {resized && <p className="text-sm text-destructive">Eine neue Grösse setzt den Turnierbaum und alle Projektionstipps zurück.</p>}
+      {resized && <p className="text-sm text-destructive">Eine neue Grösse setzt den Turnierbaum und alle Vorhersagen zurück.</p>}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       {state.success && <p role="status" className="text-sm">Einstellungen gespeichert.</p>}
-      <Button type="submit" size="sm" disabled={pending}>{projection ? "Einstellungen speichern" : "Projektion einrichten"}</Button>
+      <Button type="submit" size="sm" disabled={pending}>{projection ? "Einstellungen speichern" : "Vorhersage einrichten"}</Button>
     </form>
   );
 }

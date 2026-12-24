@@ -291,6 +291,7 @@ enum SpecialQuestionType {
   SINGLE_PARTICIPANT    // Pick one participant (e.g. "Wer wird Weltmeister?")
   MULTIPLE_PARTICIPANTS // Pick N participants (e.g. "Wer kommt ins Halbfinale?")
   NUMBER               // Enter a number (e.g. "Wie viele 9-Darter?")
+  YES_NO
 }
 
 model SpecialQuestion {
@@ -304,7 +305,8 @@ model SpecialQuestion {
   deadline               DateTime
   requiredCount          Int?                // For MULTIPLE_PARTICIPANTS: how many to pick
   usePercentageTolerance Boolean             @default(false) // For NUMBER: partial points
-  correctAnswer          String?             // JSON: participant IDs or number
+  percentageToleranceTiers Json?
+  correctAnswer          String?             // JSON: participant IDs, number, or boolean
   isActive               Boolean             @default(true)
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
@@ -317,7 +319,7 @@ model SpecialAnswer {
   id                 String   @id @default(cuid())
   specialQuestionId  String
   userId             String
-  answer             String   // JSON: participant ID(s) or number
+  answer             String   // JSON: participant ID(s), number, or boolean
   pointsAwarded      Int?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt

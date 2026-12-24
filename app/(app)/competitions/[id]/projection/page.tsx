@@ -7,7 +7,7 @@ import { ProjectionBracket, type SubmittedProjection } from "@/components/compet
 import { Badge } from "@/components/ui/badge";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { slotKey, type ProjectionRound } from "@/lib/projection";
+import { projectionDisplayTitle, slotKey, type ProjectionRound } from "@/lib/projection";
 import { slotOrder } from "@/lib/projection-store";
 
 export default async function ProjectionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -84,8 +84,8 @@ export default async function ProjectionPage({ params }: { params: Promise<{ id:
         <ArrowLeft className="size-4" /> {competition.name}
       </Link>
       <header className="space-y-2">
-        <p className="text-sm text-muted-foreground">Projektion / Turnierbaum</p>
-        <h1 className="text-2xl font-bold tracking-tight">{projection?.title ?? "Projektion einrichten"}</h1>
+        <p className="text-sm text-muted-foreground">Vorhersage / Turnierbaum</p>
+        <h1 className="text-2xl font-bold tracking-tight">{projection ? projectionDisplayTitle(projection.title) : "Vorhersage einrichten"}</h1>
         {projection && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>Deadline: <CompetitionTime instant={projection.deadline} /></span>

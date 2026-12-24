@@ -90,7 +90,7 @@ export function ProjectionBracket({ competitionId, roundConfig, slots, participa
               Echter Turnierbaum
             </Button>
             <Button type="button" variant={view.kind === "own" ? "default" : "outline"} size="sm" onClick={() => changeView({ kind: "own" })}>
-              Eigene Projektion
+              Eigene Vorhersage
             </Button>
           </>
         )}
@@ -105,7 +105,7 @@ export function ProjectionBracket({ competitionId, roundConfig, slots, participa
           <>
             <p className="text-sm text-muted-foreground">{Object.keys(validDraft).length} / {slots.length} Spiele getippt</p>
             <Button type="button" size="sm" disabled={pending || !ready} onClick={() => run(() => saveProjectionPicks(competitionId, validDraft))}>
-              Projektion speichern
+              Vorhersage speichern
             </Button>
           </>
         )}
@@ -125,7 +125,7 @@ export function ProjectionBracket({ competitionId, roundConfig, slots, participa
         )}
       </div>
       {locked && submitted.length > 0 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Abgegebene Projektionen">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Abgegebene Vorhersagen">
           {submitted.map((item) => (
             <Button
               key={item.userId}
@@ -140,9 +140,9 @@ export function ProjectionBracket({ competitionId, roundConfig, slots, participa
         </div>
       )}
       {!ready && <p className="text-sm text-muted-foreground">Die Paarungen der Startrunde sind noch nicht vollständig.</p>}
-      {locked && !actualView && !displayed && <p className="text-sm text-muted-foreground">Keine Projektion abgegeben.</p>}
+      {locked && !actualView && !displayed && <p className="text-sm text-muted-foreground">Keine Vorhersage abgegeben.</p>}
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      {state.success && <p role="status" className="text-sm">{view.kind === "admin" ? "Ergebnisse aktualisiert." : "Projektion gespeichert."}</p>}
+      {state.success && <p role="status" className="text-sm">{view.kind === "admin" ? "Ergebnisse aktualisiert." : "Vorhersage gespeichert."}</p>}
 
       <div className="overflow-x-auto pb-3" tabIndex={0} role="region" aria-label="Runden im Turnierbaum">
         <div className="flex w-max gap-8 px-1">
