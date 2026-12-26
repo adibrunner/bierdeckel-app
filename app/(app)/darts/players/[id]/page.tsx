@@ -24,7 +24,7 @@ export default async function PlayerProfilePage({
 }) {
   const { id } = await params;
   const session = await auth();
-  const currentUserId = session?.user?.id!;
+  const currentUserId = session?.user?.id;
 
   // id can be either a DartsPlayer.id or a userId
   const player = await prisma.dartsPlayer.findFirst({
@@ -126,11 +126,11 @@ export default async function PlayerProfilePage({
 
       {/* Header */}
       <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary text-xl font-bold">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xl font-bold">
           {displayName.charAt(0).toUpperCase()}
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight max-md:flex-wrap max-md:[overflow-wrap:anywhere]">
             {displayName}
             {isMe && <Badge variant="outline" className="text-xs">Du</Badge>}
           </h1>
@@ -139,7 +139,7 @@ export default async function PlayerProfilePage({
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Siege</CardTitle>
@@ -150,7 +150,7 @@ export default async function PlayerProfilePage({
         </Card>
         <Card>
           <CardHeader className="pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Niederlagen</CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:tracking-normal max-sm:[overflow-wrap:anywhere]">Niederlagen</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold text-destructive">{losses}</p>
@@ -182,7 +182,7 @@ export default async function PlayerProfilePage({
       )}
 
       {/* Personal best + Nemesis */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4">
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide flex items-center gap-1">
@@ -246,8 +246,8 @@ export default async function PlayerProfilePage({
           {matches.length === 0 ? (
             <p className="text-sm text-muted-foreground p-6">Noch keine Matches gespielt.</p>
           ) : (
-            <Table>
-              <TableHeader>
+            <Table className="max-md:block">
+              <TableHeader className="max-md:sr-only">
                 <TableRow>
                   <TableHead>Datum</TableHead>
                   <TableHead>Gegner</TableHead>
@@ -257,7 +257,7 @@ export default async function PlayerProfilePage({
                   <TableHead className="text-right">Ergebnis</TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="max-md:block max-md:divide-y">
                 {matches.map((m) => {
                   const isPlayerA = m.playerAId === player.userId;
                   const opponent = isPlayerA ? m.playerB : m.playerA;
@@ -271,20 +271,22 @@ export default async function PlayerProfilePage({
                   const eloDiff = eloEntry ? eloEntry.ratingAfter - eloEntry.ratingBefore : null;
 
                   return (
-                    <TableRow key={m.id}>
-                      <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                    <TableRow key={m.id} className="max-md:grid max-md:grid-cols-3 max-md:items-center max-md:gap-2 max-md:border-0 max-md:px-4 max-md:py-3 max-md:[&>td]:p-0">
+                      <TableCell className="text-sm text-muted-foreground whitespace-nowrap max-md:col-span-2 max-md:row-start-1">
                         {new Date(m.playedAt).toLocaleDateString("de-DE", {
                           day: "2-digit", month: "2-digit", year: "2-digit",
                         })}
                       </TableCell>
-                      <TableCell className="font-medium">{opponentName}</TableCell>
-                      <TableCell className="text-center font-semibold">
+                      <TableCell className="font-medium max-md:col-span-full max-md:row-start-2 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{opponentName}</TableCell>
+                      <TableCell className="text-center font-semibold max-md:text-left">
                         {myLegs} – {oppLegs}
                       </TableCell>
                       <TableCell className="text-center text-sm">
+                        <span className="text-muted-foreground md:hidden">Avg: </span>
                         {myAvg != null ? myAvg : <span className="text-muted-foreground">–</span>}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="text-center max-md:flex max-md:justify-end max-md:gap-1">
+                        <span className="text-xs text-muted-foreground md:hidden">ELO: </span>
                         {eloDiff !== null ? (
                           <span className={cn("flex items-center justify-center gap-0.5 text-xs", eloDiff >= 0 ? "text-green-600" : "text-destructive")}>
                             {eloDiff >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
@@ -294,7 +296,7 @@ export default async function PlayerProfilePage({
                           <span className="text-muted-foreground text-xs"><Minus className="h-3 w-3 inline" /></span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right max-md:col-start-3 max-md:row-start-1">
                         <Badge variant={won ? "default" : "destructive"} className="text-xs">
                           {won ? "Sieg" : "Niederlage"}
                         </Badge>

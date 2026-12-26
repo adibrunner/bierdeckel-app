@@ -55,15 +55,15 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
       {rounds.length > 0 && (
         <div className="divide-y rounded-md border">
           {rounds.sort((a, b) => a.order - b.order).map((r) => (
-            <div key={r.id} className="flex items-center justify-between px-3 py-2 text-sm">
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <span className="font-medium">{r.name}</span>
+            <div key={r.id} className="flex flex-col items-start justify-between gap-1 px-3 py-2 text-sm md:flex-row md:items-center md:gap-0">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 md:flex-nowrap">
+                <span className="font-medium max-md:[overflow-wrap:anywhere]">{r.name}</span>
                 <Badge variant="outline" className="text-xs">{formatLabel[r.matchFormat]}</Badge>
                 {r.matchFormat === "SETS" && r.setsToWin && (
                   <span className="text-xs text-muted-foreground">First to {r.setsToWin}</span>
                 )}
               </div>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground shrink-0">
+              <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs text-muted-foreground md:flex-nowrap">
                 {r.matchFormat !== "WINNER_ONLY" && <span>Bonus exakt: +{r.pointsExact} Pkt.</span>}
                 <span>Sieger: {r.pointsWinner} Pkt.</span>
                 {r.matchFormat === "SCORE" && <span>Unent.: {r.pointsDraw} Pkt.</span>}
@@ -72,7 +72,8 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
                   size="icon"
                   onClick={() => handleDelete(r.id)}
                   disabled={isPending}
-                  title="Runde löschen"
+                    title="Runde löschen"
+                    className="max-md:size-11"
                 >
                   <Trash2 className="h-3.5 w-3.5 text-destructive" />
                 </Button>
@@ -94,7 +95,7 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rnd-order" className="text-xs">Reihenfolge</Label>
-              <Input id="rnd-order" name="order" type="number" min={0} defaultValue={rounds.length} />
+              <Input id="rnd-order" name="order" type="number" inputMode="numeric" min={0} defaultValue={rounds.length} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="rnd-format" className="text-xs">Format *</Label>
@@ -103,7 +104,7 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
                 name="matchFormat"
                 value={format}
                 onChange={(e) => setFormat(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
               >
                 <option value="SCORE">Ergebnis (Fußball / Hockey)</option>
                 <option value="SETS">Sets / Legs (Darts / Tennis)</option>
@@ -113,7 +114,7 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
             {format === "SETS" && (
               <div className="space-y-1.5">
                 <Label htmlFor="rnd-sets" className="text-xs">Sets zum Sieg</Label>
-                <Input id="rnd-sets" name="setsToWin" type="number" min={1} defaultValue={3} />
+                <Input id="rnd-sets" name="setsToWin" type="number" inputMode="numeric" min={1} defaultValue={3} />
               </div>
             )}
           </div>
@@ -121,17 +122,17 @@ export function ManageRoundsPanel({ competitionId, rounds }: Props) {
             {format !== "WINNER_ONLY" && (
               <div className="space-y-1.5">
                 <Label htmlFor="rnd-exact" className="text-xs">Bonus exaktes Ergebnis</Label>
-                <Input id="rnd-exact" name="pointsExact" type="number" min={0} defaultValue={3} />
+                <Input id="rnd-exact" name="pointsExact" type="number" inputMode="numeric" min={0} defaultValue={3} />
               </div>
             )}
             <div className="space-y-1.5">
               <Label htmlFor="rnd-winner" className="text-xs">Punkte Sieger</Label>
-              <Input id="rnd-winner" name="pointsWinner" type="number" min={0} defaultValue={1} />
+              <Input id="rnd-winner" name="pointsWinner" type="number" inputMode="numeric" min={0} defaultValue={1} />
             </div>
             {format === "SCORE" && (
               <div className="space-y-1.5">
                 <Label htmlFor="rnd-draw" className="text-xs">Punkte Unentschieden</Label>
-                <Input id="rnd-draw" name="pointsDraw" type="number" min={0} defaultValue={2} />
+                <Input id="rnd-draw" name="pointsDraw" type="number" inputMode="numeric" min={0} defaultValue={2} />
               </div>
             )}
           </div>

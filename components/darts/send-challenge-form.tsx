@@ -37,13 +37,13 @@ export function SendChallengeForm({ players }: Props) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form action={action} className="flex items-end gap-3">
-          <div className="flex-1 space-y-1.5">
+        <form action={action} className="flex gap-3 max-md:flex-col md:items-end">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <Label htmlFor="opponentId" className="text-sm">Gegner auswählen</Label>
             <select
               id="opponentId"
               name="opponentId"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
               required
             >
               <option value="">– Spieler wählen –</option>

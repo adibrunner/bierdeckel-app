@@ -54,7 +54,8 @@ export function ToleranceTierFields({ initialEnabled = false, initialTiers = def
                       id={fieldId}
                       name={field}
                       aria-label={`${label}, Stufe ${index + 1}`}
-                      type="number" min={0} max={max} step="any" required
+                      type="number" inputMode="decimal" min={0} max={max} step="any" required
+                      className="max-md:h-11"
                       value={row[field]}
                       onChange={(event) => {
                         const value = event.target.value;

@@ -42,6 +42,23 @@ export default async function AdminUsersPage() {
           <CardTitle className="text-base">All Users</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
+          <div className="divide-y md:hidden">
+            {users.map((user) => (
+              <article key={user.id} className="space-y-2 px-4 py-3 [overflow-wrap:anywhere]">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 font-medium">{user.name ?? "—"}</p>
+                  <Badge variant={user.role === "ADMIN" ? "default" : "secondary"}>{user.role}</Badge>
+                </div>
+                <p className="text-sm text-muted-foreground">{user.email}</p>
+                <p className="text-xs text-muted-foreground">Joined: {new Date(user.createdAt).toLocaleDateString()}</p>
+                <div className="[&_button]:min-h-11">
+                  <UserActions userId={user.id} currentRole={user.role} isSelf={session?.user?.id === user.id} />
+                </div>
+              </article>
+            ))}
+            {!users.length && <p className="p-6 text-center text-muted-foreground">No users yet.</p>}
+          </div>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -83,6 +100,7 @@ export default async function AdminUsersPage() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

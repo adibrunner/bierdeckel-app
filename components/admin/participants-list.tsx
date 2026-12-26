@@ -46,6 +46,7 @@ export function ParticipantsList({ participants }: { participants: Participant[]
               key={filter.type}
               variant={filter.type === type ? "default" : "outline"}
               size="sm"
+              className="max-md:min-h-11"
               aria-pressed={filter.type === type}
               onClick={() => setType(filter.type)}
             >
@@ -68,6 +69,27 @@ export function ParticipantsList({ participants }: { participants: Participant[]
             {participants.length ? "Keine passenden Einträge gefunden." : "Noch keine Einträge angelegt."}
           </p>
         ) : (
+          <>
+          <div className="divide-y md:hidden">
+            {filtered.map((p) => (
+              <article key={p.id} className="space-y-2 px-4 py-3 [overflow-wrap:anywhere]">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 font-medium">{p.name}</p>
+                  <Badge variant="outline">{typeLabels[p.type]}</Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {[p.shortName, p.nickname ?? p.country, p.worldRank != null ? `Ranking: ${p.worldRank}` : null].filter(Boolean).join(" · ")}
+                </p>
+                <div className="flex flex-wrap items-center gap-1 [&_button]:min-h-11">
+                  <Button variant="ghost" size="sm" aria-expanded={editingId === p.id}
+                    onClick={() => setEditingId(editingId === p.id ? null : p.id)}>Bearbeiten</Button>
+                  <ParticipantActions participantId={p.id} participantName={p.name} />
+                </div>
+                {editingId === p.id && <EditParticipantForm participant={p} onClose={() => setEditingId(null)} />}
+              </article>
+            ))}
+          </div>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -113,6 +135,8 @@ export function ParticipantsList({ participants }: { participants: Participant[]
               ))}
             </TableBody>
           </Table>
+          </div>
+          </>
         )}
       </CardContent>
     </Card>

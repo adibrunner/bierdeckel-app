@@ -44,7 +44,7 @@ export function FixtureActions({ competitionId, fixture, participants, rounds, m
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-1 max-md:[&>button]:min-h-11">
         <Button
           size="sm"
           variant="outline"

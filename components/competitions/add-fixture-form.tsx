@@ -43,7 +43,7 @@ export function FixtureFields({ participants, rounds, defaults, errors }: {
               name={name}
               defaultValue={current?.id ?? ""}
               required
-              className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
             >
               <option value="">– Auswählen –</option>
               {current && !participants.some((p) => p.id === current.id) && (
@@ -63,7 +63,7 @@ export function FixtureFields({ participants, rounds, defaults, errors }: {
           id={`${prefix}-round`}
           name="roundId"
           defaultValue={defaults?.roundId ?? ""}
-          className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
         >
           <option value="">– Keine –</option>
           {rounds.map((r) => (

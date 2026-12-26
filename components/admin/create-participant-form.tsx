@@ -39,6 +39,7 @@ export function ParticipantFields({
           id={id}
           name={name}
           type={name === "worldRank" ? "number" : name === "imageUrl" ? "url" : "text"}
+          inputMode={name === "worldRank" ? "numeric" : undefined}
           min={name === "worldRank" ? 1 : undefined}
           required={name === "name"}
           defaultValue={participant?.[name] ?? ""}
@@ -60,7 +61,7 @@ export function ParticipantFields({
             name="type"
             value={type}
             onChange={(e) => setType(e.target.value as ParticipantType)}
-            className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
           >
             {Object.entries(typeOptions).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>

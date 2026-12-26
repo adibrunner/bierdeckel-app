@@ -314,8 +314,8 @@ export async function submitPrediction(fixtureId: string, homeGoals: number, awa
   const session = await requireAuth();
 
   const fixture = await prisma.fixture.findUnique({ where: { id: fixtureId } });
-  if (!fixture) throw new Error("Spiel nicht gefunden.");
-  if (fixture.startsAt <= new Date()) throw new Error("Tipp-Deadline überschritten.");
+  if (!fixture) return { error: "Spiel nicht gefunden." };
+  if (fixture.startsAt <= new Date() || fixture.status === "FINISHED") return { error: "Tipp-Deadline überschritten." };
 
   await prisma.prediction.upsert({
     where: { fixtureId_userId: { fixtureId, userId: session.user.id } },
@@ -330,6 +330,7 @@ export async function submitPrediction(fixtureId: string, homeGoals: number, awa
   });
 
   revalidatePath(`/competitions/${fixture.competitionId}`);
+  return {};
 }
 
 // ─── Enter Result & Score ──────────────────────────────────────────────────────

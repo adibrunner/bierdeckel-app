@@ -62,7 +62,7 @@ export function AddSpecialQuestionForm({ competitionId, participantType }: Props
                 name="answerType"
                 value={answerType}
                 onChange={(e) => setAnswerType(e.target.value as AnswerType)}
-                className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
               >
                 {Object.entries(participantTypeLabels).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
@@ -79,7 +79,7 @@ export function AddSpecialQuestionForm({ competitionId, participantType }: Props
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sq-points">Punkte *</Label>
-              <Input id="sq-points" name="points" type="number" min={1} defaultValue={10} required />
+              <Input id="sq-points" name="points" type="number" inputMode="numeric" min={1} defaultValue={10} required />
               {state?.errors?.points && <p className="text-xs text-destructive">{state.errors.points[0]}</p>}
             </div>
             <div className="space-y-1.5">
@@ -90,7 +90,7 @@ export function AddSpecialQuestionForm({ competitionId, participantType }: Props
             {usesParticipants && (
               <div className="space-y-1.5">
                 <Label htmlFor="sq-requiredCount">Anzahl auszuwählender Antworten</Label>
-                <Input id="sq-requiredCount" name="requiredCount" type="number" min={1} defaultValue={1} required />
+                <Input id="sq-requiredCount" name="requiredCount" type="number" inputMode="numeric" min={1} defaultValue={1} required />
                 {state?.errors?.requiredCount && <p className="text-xs text-destructive">{state.errors.requiredCount[0]}</p>}
               </div>
             )}

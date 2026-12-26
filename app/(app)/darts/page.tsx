@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { registerDartsPlayer, joinLeague, leaveLeague } from "@/app/actions/darts";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,7 +19,8 @@ import { cn } from "@/lib/utils";
 
 export default async function DartsPage() {
   const session = await auth();
-  const userId = session?.user?.id!;
+  const userId = session?.user?.id;
+  if (!userId) redirect("/login");
   const isAdmin = session?.user?.role === "ADMIN";
 
   const myPlayer = await prisma.dartsPlayer.findUnique({
@@ -65,14 +67,6 @@ export default async function DartsPage() {
 
   const league = leagues[0] ?? null;
 
-  const players = await prisma.dartsPlayer.findMany({
-    include: {
-      user: { select: { id: true, name: true, email: true } },
-      eloHistory: { orderBy: { createdAt: "desc" }, take: 1 },
-    },
-    orderBy: { currentElo: "desc" },
-  });
-
   const recentMatches = await prisma.dartsMatch.findMany({
     orderBy: { playedAt: "desc" },
     take: 10,
@@ -118,7 +112,7 @@ export default async function DartsPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4 max-md:flex-wrap">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
             <Target className="h-6 w-6" /> Double-Trouble-Liga
@@ -131,7 +125,7 @@ export default async function DartsPage() {
             <p className="text-muted-foreground mt-1">Noch keine Liga konfiguriert.</p>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-md:flex-wrap max-md:[&>a]:min-h-11">
           {myPendingChallenges > 0 && (
             <Link
               href="/darts/challenges"
@@ -242,7 +236,7 @@ export default async function DartsPage() {
               const cfg = l.matchConfig as { legsToWin?: number; startingScore?: number };
               const isMember = l.members.some((m) => m.playerId === myPlayer.id);
               return (
-                <div key={l.id} className="flex items-center justify-between rounded-md border px-4 py-2 gap-2">
+                <div key={l.id} className="flex flex-col justify-between gap-2 rounded-md border px-4 py-2 [overflow-wrap:anywhere] md:flex-row md:items-center">
                   <div>
                     <span className="text-sm font-medium">{l.name}</span>
                     <span className="text-xs text-muted-foreground ml-2">
@@ -260,7 +254,7 @@ export default async function DartsPage() {
                       type="submit"
                       variant={isMember ? "outline" : "default"}
                       size="sm"
-                      className="shrink-0"
+                      className="shrink-0 max-md:min-h-11"
                     >
                       {isMember ? "Verlassen" : "Beitreten"}
                     </Button>
@@ -286,9 +280,9 @@ export default async function DartsPage() {
               const other = isChallenger ? c.opponent : c.challenger;
               const otherName = other.name ?? other.email;
               return (
-                <div key={c.id} className="flex items-center justify-between rounded-md border bg-background px-4 py-2">
+                <div key={c.id} className="flex flex-col justify-between gap-2 rounded-md border bg-background px-4 py-2 [overflow-wrap:anywhere] md:flex-row md:items-center md:gap-0">
                   <span className="text-sm">Match gegen <strong>{otherName}</strong> – Ergebnis fehlt noch</span>
-                  <Link href={`/darts/matches/${c.id}`} className={cn(buttonVariants({ size: "sm" }))}>
+                  <Link href={`/darts/matches/${c.id}`} className={cn(buttonVariants({ size: "sm" }), "max-md:min-h-11")}>
                     Eintragen
                   </Link>
                 </div>
@@ -299,9 +293,9 @@ export default async function DartsPage() {
               const otherName = other.name ?? other.email;
               const linkId = m.challengeId ?? m.id;
               return (
-                <div key={m.id} className="flex items-center justify-between rounded-md border bg-background px-4 py-2">
+                <div key={m.id} className="flex flex-col justify-between gap-2 rounded-md border bg-background px-4 py-2 [overflow-wrap:anywhere] md:flex-row md:items-center md:gap-0">
                   <span className="text-sm">Match gegen <strong>{otherName}</strong> – Bitte bestätigen</span>
-                  <Link href={`/darts/matches/${linkId}`} className={cn(buttonVariants({ size: "sm", variant: "default" }))}>
+                  <Link href={`/darts/matches/${linkId}`} className={cn(buttonVariants({ size: "sm", variant: "default" }), "max-md:min-h-11")}>
                     Bestätigen
                   </Link>
                 </div>
@@ -342,7 +336,7 @@ export default async function DartsPage() {
                       return (
                         <TableRow key={m.playerId} className={isMe ? "bg-muted/40" : undefined}>
                           <TableCell className="text-muted-foreground font-medium">{i + 1}</TableCell>
-                          <TableCell className="font-medium">
+                          <TableCell className="font-medium max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">
                             <Link href={`/darts/players/${m.player.userId}`} className="hover:underline">
                               {m.player.user.name ?? m.player.user.email}
                             </Link>
@@ -404,7 +398,7 @@ export default async function DartsPage() {
                           year: "2-digit",
                         })}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">
                         <span className="font-medium">
                           {m.playerA.name ?? m.playerA.email}
                         </span>
@@ -416,7 +410,7 @@ export default async function DartsPage() {
                       <TableCell className="text-center font-semibold">
                         {config.legsA} – {config.legsB}
                       </TableCell>
-                      <TableCell className="text-sm">
+                      <TableCell className="text-sm max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">
                         {m.winner?.name ?? m.winner?.email ?? "–"}
                       </TableCell>
                     </TableRow>

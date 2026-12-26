@@ -193,7 +193,7 @@ export default async function CompetitionDetailPage({
 
       {/* Scoring rules info */}
       {rules && (
-        <div className="flex gap-4 text-sm text-muted-foreground">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>Bonus exaktes Ergebnis: <strong className="text-foreground">+{rules.correctScore} Pkt.</strong></span>
           <span>Richtiger Gewinner: <strong className="text-foreground">{rules.correctWinner} Pkt.</strong></span>
           <span>Unentschieden: <strong className="text-foreground">{rules.correctDraw} Pkt.</strong></span>
@@ -270,8 +270,8 @@ export default async function CompetitionDetailPage({
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="p-0">
-                    <Table>
-                      <TableHeader>
+                    <Table className="max-md:block">
+                      <TableHeader className="max-md:sr-only">
                         <TableRow>
                           <TableHead>Datum</TableHead>
                           <TableHead>Spiel</TableHead>
@@ -281,30 +281,33 @@ export default async function CompetitionDetailPage({
                           {isAdmin && <TableHead>Aktionen</TableHead>}
                         </TableRow>
                       </TableHeader>
-                      <TableBody>
+                      <TableBody className="max-md:block max-md:divide-y">
                         {fixtures.map((fixture) => {
                           const locked = fixture.startsAt <= now || fixture.status === "FINISHED";
                           const myPred = fixture.predictions[0];
-                          const predVal = myPred?.prediction as { home: number; away: number } | undefined;
+                          const predVal = myPred?.prediction as { home?: number; away?: number; winner?: string } | undefined;
                           const result = fixture.result as { home: number; away: number } | null;
                           const fmtDisplay = matchFormat === "SETS" ? "-" : ":";
 
                           return (
-                            <TableRow key={fixture.id}>
-                              <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                            <TableRow key={fixture.id} data-fixture={fixture.id}
+                              className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:items-center max-md:gap-x-2 max-md:gap-y-3 max-md:border-0 max-md:px-4 max-md:py-4 max-md:[&>td]:p-0">
+                              <TableCell className="text-sm text-muted-foreground whitespace-nowrap max-md:col-start-1 max-md:row-start-1">
                                 <div className="flex items-center gap-1">
                                   {locked && <Lock className="h-3 w-3" />}
                                   <CompetitionTime instant={fixture.startsAt} />
                                 </div>
                               </TableCell>
-                              <TableCell className="font-medium">
+                              <TableCell className="font-medium max-md:col-span-full max-md:row-start-2 max-md:text-center max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">
                                 {fixture.homeParticipant.name}
                                 <span className="text-muted-foreground mx-1">–</span>
                                 {fixture.awayParticipant.name}
                               </TableCell>
-                              <TableCell>
+                              <TableCell className={fixture.status !== "FINISHED" && isAdmin
+                                ? "max-md:col-span-full max-md:row-start-4 max-md:border-t max-md:pt-3! max-md:whitespace-normal"
+                                : "max-md:col-start-2 max-md:row-start-1"}>
                                 {fixture.status === "FINISHED" && result ? (
-                                  <span className="font-semibold">
+                                  <span className="font-semibold max-md:rounded-md max-md:bg-muted max-md:px-2 max-md:py-1">
                                     {result.home} {fmtDisplay} {result.away}
                                   </span>
                                 ) : isAdmin ? (
@@ -318,10 +321,11 @@ export default async function CompetitionDetailPage({
                                     existingAway={result?.away}
                                   />
                                 ) : (
-                                  <span className="text-xs text-muted-foreground">–</span>
+                                  <span className="hidden text-xs text-muted-foreground md:inline">–</span>
                                 )}
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="max-md:col-span-full max-md:row-start-3 max-md:text-center max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">
+                                {locked && <span className="text-sm text-muted-foreground md:hidden">Dein Tipp: </span>}
                                 <PredictionRow
                                   fixtureId={fixture.id}
                                   matchFormat={matchFormat}
@@ -330,18 +334,21 @@ export default async function CompetitionDetailPage({
                                   awayName={fixture.awayParticipant.name}
                                   existingHome={predVal?.home}
                                   existingAway={predVal?.away}
+                                  existingWinner={predVal?.winner}
                                   locked={locked}
                                 />
                               </TableCell>
-                              <TableCell className="text-right">
+                              <TableCell className="text-right max-md:col-start-3 max-md:row-start-1">
                                 {myPred?.pointsAwarded !== null && myPred?.pointsAwarded !== undefined ? (
-                                  <span className="font-semibold">{myPred.pointsAwarded}</span>
+                                  <span className="font-semibold max-md:rounded-md max-md:bg-muted max-md:px-2 max-md:py-1">
+                                    {myPred.pointsAwarded}<span className="md:hidden"> Pkt.</span>
+                                  </span>
                                 ) : (
-                                  <span className="text-muted-foreground">–</span>
+                                  <span className="hidden text-muted-foreground md:inline">–</span>
                                 )}
                               </TableCell>
                               {isAdmin && (
-                                <TableCell className="whitespace-normal">
+                                <TableCell className="whitespace-normal max-md:col-span-full max-md:row-start-5">
                                   <FixtureActions
                                     competitionId={id}
                                     fixture={{
@@ -426,7 +433,7 @@ export default async function CompetitionDetailPage({
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <Table>
+            <Table className="max-sm:[&_td]:px-2 max-sm:[&_th]:px-2">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10">#</TableHead>
@@ -440,7 +447,7 @@ export default async function CompetitionDetailPage({
                 {standings.map((s, i) => (
                   <TableRow key={s.userId}>
                     <TableCell className="text-muted-foreground">{i + 1}</TableCell>
-                    <TableCell className="font-medium">{s.name}</TableCell>
+                    <TableCell className="max-w-[min(140px,34vw)] truncate font-medium sm:max-w-none" title={s.name}>{s.name}</TableCell>
                     <TableCell className="text-right font-semibold">{s.points}</TableCell>
                     <TableCell className="text-right">{s.correct}/{s.total}</TableCell>
                     <TableCell className="text-right text-muted-foreground">

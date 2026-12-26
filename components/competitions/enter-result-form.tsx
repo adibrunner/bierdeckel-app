@@ -72,9 +72,9 @@ export function EnterResultForm({
 
   if (matchFormat === "WINNER_ONLY") {
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 max-md:flex-wrap">
         {(["home", "away"] as const).map((side) => (
-          <label key={side} className="flex items-center gap-1.5 cursor-pointer">
+          <label key={side} className="flex cursor-pointer items-center gap-1.5 max-md:min-h-11 max-md:[overflow-wrap:anywhere]">
             <input
               type="radio"
               name={`result-winner-${fixtureId}`}
@@ -85,7 +85,7 @@ export function EnterResultForm({
             <span className="text-sm">{side === "home" ? homeName : awayName}</span>
           </label>
         ))}
-        <Button size="sm" onClick={handleSubmit} disabled={isPending}>
+        <Button size="sm" className="max-md:min-h-11" onClick={handleSubmit} disabled={isPending}>
           {isPending ? "…" : "Eintragen"}
         </Button>
         {error && <p className="text-xs text-destructive">{error}</p>}
@@ -94,9 +94,11 @@ export function EnterResultForm({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 max-md:flex-wrap">
       <Input
-        className="w-12 text-center px-1"
+        className="w-12 px-1 text-center max-md:h-11 max-md:w-14 max-md:text-base"
+        inputMode="numeric"
+        aria-label={`Ergebnis für ${homeName}`}
         value={home}
         onChange={(e) => setHome(e.target.value)}
         type="number"
@@ -107,7 +109,9 @@ export function EnterResultForm({
         {matchFormat === "SETS" ? "-" : ":"}
       </span>
       <Input
-        className="w-12 text-center px-1"
+        className="w-12 px-1 text-center max-md:h-11 max-md:w-14 max-md:text-base"
+        inputMode="numeric"
+        aria-label={`Ergebnis für ${awayName}`}
         value={away}
         onChange={(e) => setAway(e.target.value)}
         type="number"
@@ -117,7 +121,7 @@ export function EnterResultForm({
       {matchFormat === "SETS" && setsToWin && (
         <span className="text-xs text-muted-foreground">First to {setsToWin}</span>
       )}
-      <Button size="sm" onClick={handleSubmit} disabled={isPending}>
+      <Button size="sm" className="max-md:min-h-11" onClick={handleSubmit} disabled={isPending}>
         {isPending ? "…" : "Eintragen"}
       </Button>
       {error && <p className="text-xs text-destructive">{error}</p>}

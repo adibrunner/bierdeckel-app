@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import type { ParticipantType, SpecialQuestionType } from "@prisma/client";
 import {
   submitSpecialAnswer, scoreSpecialQuestion, deleteSpecialQuestion, updateSpecialQuestionSettings, type SpecialQuestionState,
@@ -137,7 +137,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
     <Card>
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 max-md:[overflow-wrap:anywhere]">
             <CardTitle className="text-sm font-semibold">{question.question}</CardTitle>
             {question.description && (
               <p className="text-xs text-muted-foreground mt-0.5">{question.description}</p>
@@ -190,7 +190,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                 value={participantIds.has(singleSelected) ? singleSelected : ""}
                 disabled={!participants.length}
                 onChange={(e) => setSingleSelected(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
               >
                 <option value="">– {label} auswählen –</option>
                 {participants.map((p) => (
@@ -206,7 +206,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                     type="button"
                     aria-pressed={multiSelected.includes(p.id)}
                     onClick={() => toggleMulti(p.id)}
-                    className={`rounded-md border px-2 py-1 text-xs transition-colors ${
+                    className={`min-h-9 rounded-md border px-3 py-1 text-xs transition-colors md:min-h-0 md:px-2 ${
                       multiSelected.includes(p.id)
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-input hover:bg-muted"
@@ -223,11 +223,12 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
             {question.type === "NUMBER" && (
               <Input
                 type="number"
+                inputMode="numeric"
                 aria-label="Zahl eingeben"
                 value={numberValue}
                 onChange={(e) => setNumberValue(e.target.value)}
                 placeholder="Zahl eingeben…"
-                className="max-w-[160px]"
+                className="max-w-[160px] max-md:h-11"
               />
             )}
             {question.type === "YES_NO" && (
@@ -237,7 +238,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
               <p className="text-xs text-muted-foreground">Noch keine passenden Einträge zur Auswahl.</p>
             )}
             <div className="flex items-center gap-2">
-              <Button size="sm" onClick={handleSubmit} disabled={isPending || !canSubmit}>
+              <Button size="sm" className="max-md:min-h-11" onClick={handleSubmit} disabled={isPending || !canSubmit}>
                 <Check className="h-3.5 w-3.5 mr-1" />
                 Speichern
               </Button>
@@ -276,7 +277,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                 value={participantIds.has(correctInput) ? correctInput : ""}
                 disabled={!participants.length}
                 onChange={(e) => setCorrectInput(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base shadow-sm focus:outline-none focus:ring-1 focus:ring-ring md:min-h-0 md:text-sm"
               >
                 <option value="">– Lösung auswählen –</option>
                 {participants.map((p) => (
@@ -290,6 +291,7 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
                     key={p.id}
                     type="button"
                     size="sm"
+                    className="max-md:min-h-9"
                     variant={correctMulti.includes(p.id) ? "default" : "outline"}
                     aria-pressed={correctMulti.includes(p.id)}
                     onClick={() => setCorrectMulti((selected) =>
@@ -306,11 +308,12 @@ export function SpecialQuestionCard({ question, participants, existingAnswer, is
             ) : (
               <Input
                 type="number"
+                inputMode="numeric"
                 aria-label="Korrekte Zahl"
                 value={correctInput}
                 onChange={(e) => setCorrectInput(e.target.value)}
                 placeholder="Korrekte Zahl"
-                className="max-w-[160px]"
+                className="max-w-[160px] max-md:h-11"
               />
             )}
             <Button size="sm" variant="outline" onClick={handleScore} disabled={isPending || scored || !canScore}>
@@ -349,7 +352,7 @@ function SpecialQuestionSettingsForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor={pointsId}>Punkte</Label>
-          <Input id={pointsId} name="points" type="number" min={1} step={1} value={points} onChange={(e) => setPoints(e.target.value)} required />
+          <Input id={pointsId} name="points" type="number" inputMode="numeric" min={1} step={1} value={points} onChange={(e) => setPoints(e.target.value)} required />
           {state?.errors?.points && <p role="alert" className="text-xs text-destructive">{state.errors.points[0]}</p>}
         </div>
         <div className="space-y-1.5">
@@ -389,16 +392,17 @@ function YesNoOptions({ legend, value, onChange, disabled }: {
   onChange: (value: boolean) => void;
   disabled: boolean;
 }) {
-  const group = useId();
   return (
-    <fieldset disabled={disabled} className="flex flex-wrap gap-4">
+    <fieldset disabled={disabled} className="min-w-0">
       <legend className="mb-2 text-xs text-muted-foreground">{legend}</legend>
-      {[true, false].map((option) => (
-        <Label key={String(option)}>
-          <input type="radio" name={group} value={String(option)} checked={value === option} onChange={() => onChange(option)} />
-          {yesNoLabel(option)}
-        </Label>
-      ))}
+      <div className="inline-flex w-full rounded-lg border p-0.5 md:w-auto">
+        {[true, false].map((option) => (
+          <Button key={String(option)} type="button" size="sm" variant={value === option ? "default" : "ghost"}
+            aria-pressed={value === option} className="min-h-10 flex-1 md:min-h-0" onClick={() => onChange(option)}>
+            {yesNoLabel(option)}
+          </Button>
+        ))}
+      </div>
     </fieldset>
   );
 }

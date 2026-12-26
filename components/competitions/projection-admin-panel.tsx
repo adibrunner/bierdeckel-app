@@ -17,7 +17,7 @@ interface Props {
   rounds: { id: string; name: string; fixtures: Omit<ProjectionPair, "slotIndex">[] }[];
 }
 
-const selectClass = "w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm";
+const selectClass = "min-h-11 w-full rounded-md border border-input bg-background px-3 py-1.5 text-base md:min-h-0 md:text-sm";
 
 export function ProjectionAdminPanel({ competitionId, projection, pairs, participants, rounds }: Props) {
   const [editing, setEditing] = useState(!projection);
@@ -124,7 +124,7 @@ function ProjectionSettings({ competitionId, projection }: Pick<Props, "competit
             />
             <Input
               aria-label={`Punkte Runde ${index + 1}`}
-              type="number" min={0} max={100000} step={1}
+              type="number" inputMode="numeric" min={0} max={100000} step={1}
               value={round.points}
               onChange={(event) => setRoundConfig((prev) => prev.map((item, i) =>
                 i === index ? { ...item, points: Number(event.target.value) } : item

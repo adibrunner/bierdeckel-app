@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SendChallengeForm } from "@/components/darts/send-challenge-form";
@@ -24,7 +26,8 @@ const statusVariant: Record<string, "default" | "secondary" | "outline" | "destr
 
 export default async function ChallengesPage() {
   const session = await auth();
-  const userId = session?.user?.id!;
+  const userId = session?.user?.id;
+  if (!userId) redirect("/login");
 
   // Expire stale challenges on page load (no cron needed)
   await prisma.dartsChallenge.updateMany({
@@ -86,7 +89,7 @@ export default async function ChallengesPage() {
         <Card className="border-dashed">
           <CardContent className="py-6 text-center text-muted-foreground text-sm">
             Du musst dich zuerst auf der{" "}
-            <a href="/darts" className="underline">Darts-Seite</a>{" "}
+            <Link href="/darts" className="underline">Darts-Seite</Link>{" "}
             registrieren.
           </CardContent>
         </Card>
@@ -108,7 +111,7 @@ export default async function ChallengesPage() {
                 : (c as typeof sent[0]).opponent.name ?? (c as typeof sent[0]).opponent.email;
               const direction = received.find((r) => r.id === c.id) ? "von" : "gegen";
               return (
-                <div key={c.id} className="flex items-center justify-between rounded-md border px-4 py-3">
+                <div key={c.id} className="flex flex-col justify-between gap-2 rounded-md border px-4 py-3 [overflow-wrap:anywhere] md:flex-row md:items-center md:gap-0">
                   <span className="text-sm font-medium">
                     {direction} <strong>{name}</strong>
                   </span>
@@ -137,7 +140,7 @@ export default async function ChallengesPage() {
             <p className="text-sm text-muted-foreground">Keine Herausforderungen erhalten.</p>
           ) : (
             received.map((c) => (
-              <div key={c.id} className="flex items-center justify-between rounded-md border px-4 py-3">
+              <div key={c.id} className="flex flex-col justify-between gap-2 rounded-md border px-4 py-3 [overflow-wrap:anywhere] md:flex-row md:items-center md:gap-0">
                 <div>
                   <p className="text-sm font-medium">
                     von <strong>{c.challenger.name ?? c.challenger.email}</strong>
@@ -151,7 +154,7 @@ export default async function ChallengesPage() {
                     )}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
                   <Badge variant={statusVariant[c.status]}>{statusLabel[c.status]}</Badge>
                   <ChallengeActions
                     challengeId={c.id}
@@ -178,7 +181,7 @@ export default async function ChallengesPage() {
             <p className="text-sm text-muted-foreground">Keine Herausforderungen gesendet.</p>
           ) : (
             sent.map((c) => (
-              <div key={c.id} className="flex items-center justify-between rounded-md border px-4 py-3">
+              <div key={c.id} className="flex flex-col justify-between gap-2 rounded-md border px-4 py-3 [overflow-wrap:anywhere] md:flex-row md:items-center md:gap-0">
                 <div>
                   <p className="text-sm font-medium">
                     an <strong>{c.opponent.name ?? c.opponent.email}</strong>
@@ -192,7 +195,7 @@ export default async function ChallengesPage() {
                     )}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
                   <Badge variant={statusVariant[c.status]}>{statusLabel[c.status]}</Badge>
                   <ChallengeActions
                     challengeId={c.id}
