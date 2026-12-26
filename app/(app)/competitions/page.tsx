@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { getCompetitionParticipationCounts } from "@/lib/competition-participation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,12 +25,13 @@ export default async function CompetitionsPage() {
   const session = await auth();
   const isAdmin = session?.user?.role === "ADMIN";
 
-  const competitions = await prisma.competition.findMany({
-    orderBy: { startDate: "desc" },
-    include: {
-      _count: { select: { fixtures: true, members: true } },
-    },
-  });
+  const [competitions, participation] = await Promise.all([
+    prisma.competition.findMany({
+      orderBy: { startDate: "desc" },
+      include: { _count: { select: { fixtures: true } } },
+    }),
+    getCompetitionParticipationCounts(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -83,7 +85,7 @@ export default async function CompetitionsPage() {
                         : ""}
                     </span>
                   </div>
-                  <p>{c._count.fixtures} Spiele · {c._count.members} Teilnehmer</p>
+                  <p>{c._count.fixtures} Spiele · {participation.get(c.id) ?? 0} Teilnehmer</p>
                 </CardContent>
               </Card>
             </Link>

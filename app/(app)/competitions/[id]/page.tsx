@@ -204,7 +204,12 @@ export default async function CompetitionDetailPage({
       {isAdmin && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Verwaltung</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-base">Verwaltung</CardTitle>
+              <Link href={`/admin/competitions/${id}/participation`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Teilnahmeübersicht
+              </Link>
+            </div>
           </CardHeader>
           <CardContent className="space-y-6">
             <ManageRoundsPanel competitionId={id} rounds={competition.rounds} />

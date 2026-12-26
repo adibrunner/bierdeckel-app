@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { getCompetitionParticipationCounts } from "@/lib/competition-participation";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,12 +26,13 @@ export default async function AdminCompetitionsPage() {
   const session = await auth();
   if (session?.user?.role !== "ADMIN") notFound();
 
-  const competitions = await prisma.competition.findMany({
-    orderBy: { startDate: "desc" },
-    include: {
-      _count: { select: { fixtures: true, members: true } },
-    },
-  });
+  const [competitions, participation] = await Promise.all([
+    prisma.competition.findMany({
+      orderBy: { startDate: "desc" },
+      include: { _count: { select: { fixtures: true } } },
+    }),
+    getCompetitionParticipationCounts(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -74,18 +76,18 @@ export default async function AdminCompetitionsPage() {
                       {c.sport} ·{" "}
                       {new Date(c.startDate).toLocaleDateString("de-DE")}
                       {c.endDate ? ` – ${new Date(c.endDate).toLocaleDateString("de-DE")}` : ""}
-                      {" · "}{c._count.fixtures} Spiele · {c._count.members} Mitglieder
+                      {" · "}{c._count.fixtures} Spiele · {participation.get(c.id) ?? 0} Teilnehmer
                     </p>
                     {c.description && (
                       <p className="text-xs text-muted-foreground">{c.description}</p>
                     )}
                   </div>
-                  <Link
-                    href={`/competitions/${c.id}`}
-                    className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-xs shrink-0")}
-                  >
-                    Ansehen
-                  </Link>
+                  <div className="flex flex-wrap gap-1">
+                    <Link href={`/competitions/${c.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Ansehen</Link>
+                    <Link href={`/admin/competitions/${c.id}/participation`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      Teilnahmeübersicht
+                    </Link>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent>

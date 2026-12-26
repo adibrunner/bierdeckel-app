@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { notFound } from "next/navigation";
 import { CreateUserForm } from "@/components/admin/create-user-form";
 import { UserActions } from "@/components/admin/user-actions";
 import { Badge } from "@/components/ui/badge";
@@ -15,16 +16,17 @@ import {
 
 export default async function AdminUsersPage() {
   const session = await auth();
-  const users = await prisma.user.findMany({
-    orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      createdAt: true,
-    },
-  });
+  if (!session?.user?.id || session.user.role !== "ADMIN") notFound();
+  const admin = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
+  if (admin?.role !== "ADMIN") notFound();
+  const [users, passwordUsers] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, email: true, role: true, createdAt: true },
+    }),
+    prisma.user.findMany({ where: { passwordHash: { not: null } }, select: { id: true } }),
+  ]);
+  const usersWithPassword = new Set(passwordUsers.map(({ id }) => id));
 
   return (
     <div className="space-y-6">
@@ -52,7 +54,7 @@ export default async function AdminUsersPage() {
                 <p className="text-sm text-muted-foreground">{user.email}</p>
                 <p className="text-xs text-muted-foreground">Joined: {new Date(user.createdAt).toLocaleDateString()}</p>
                 <div className="[&_button]:min-h-11">
-                  <UserActions userId={user.id} currentRole={user.role} isSelf={session?.user?.id === user.id} />
+                  <UserActions userId={user.id} currentRole={user.role} isSelf={session.user.id === user.id} hasPassword={usersWithPassword.has(user.id)} />
                 </div>
               </article>
             ))}
@@ -82,11 +84,12 @@ export default async function AdminUsersPage() {
                   <TableCell className="text-muted-foreground text-sm">
                     {new Date(user.createdAt).toLocaleDateString()}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="whitespace-normal text-right">
                     <UserActions
                       userId={user.id}
                       currentRole={user.role}
-                      isSelf={session?.user?.id === user.id}
+                      isSelf={session.user.id === user.id}
+                      hasPassword={usersWithPassword.has(user.id)}
                     />
                   </TableCell>
                 </TableRow>
